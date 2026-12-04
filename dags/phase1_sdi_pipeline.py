@@ -2,6 +2,7 @@
 
 generate -> ingest + validate -> star schema -> analytical queries -> collect DE metrics -> publish BI tables
 Each task only calls one function from scripts/, so the DAG file stays a thin orchestration layer.
+Tasks that open data/warehouse.duckdb use the shared pool "duckdb_writer" (1 slot) so they never overlap with Phase 2.
 """
 import os
 import sys
@@ -42,22 +43,22 @@ def phase1_sdi_pipeline():
         from scripts.ingest_staging import run_ingestion
         run_ingestion()
 
-    @task
+    @task(pool="duckdb_writer")
     def transform_duckdb_star_schema():
         from scripts.build_datamart import build_star_schema
         build_star_schema()
 
-    @task
+    @task(pool="duckdb_writer")
     def run_analytical_and_storage_queries():
         from scripts.run_queries import run_analytical_layer
         run_analytical_layer()
 
-    @task
+    @task(pool="duckdb_writer")
     def collect_pipeline_metrics():
         from scripts.collect_metrics import collect_all
         collect_all()
 
-    @task
+    @task(pool="duckdb_writer")
     def publish_bi_tables():
         from scripts.build_bi_layer import run_bi_layer
         run_bi_layer()

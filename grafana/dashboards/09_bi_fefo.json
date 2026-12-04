@@ -1,0 +1,1052 @@
+{
+ "uid": "bi-fefo",
+ "title": "BI 6 - FEFO Compliance Score per Warehouse",
+ "description": "Warehouse operations view: first-expiry-first-out compliance",
+ "tags": [
+  "pharma",
+  "bi",
+  "ier"
+ ],
+ "timezone": "browser",
+ "schemaVersion": 39,
+ "version": 1,
+ "refresh": "10s",
+ "time": {
+  "from": "2022-12-01T00:00:00.000Z",
+  "to": "now+1y"
+ },
+ "editable": true,
+ "graphTooltip": 1,
+ "panels": [
+  {
+   "id": 229,
+   "type": "text",
+   "title": "Purpose & Decision",
+   "description": "",
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 9,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {
+    "mode": "markdown",
+    "content": "**Q:** Are warehouses dispatching the earliest-expiry stock first, and where does FEFO break down?  \n**Action:** Check pick-path rules and picker training in every warehouse below target, then review the medicines with the most out-of-order dispatch."
+   }
+  },
+  {
+   "id": 230,
+   "type": "stat",
+   "title": "Key Takeaway (Auto-Updated on Refresh)",
+   "description": "",
+   "gridPos": {
+    "x": 9,
+    "y": 0,
+    "w": 9,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#1E3A8A"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "orientation": "auto",
+    "text": {
+     "valueSize": 14
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT 'FEFO compliance over the last 90 days is ' || ROUND(k.fefo_pct_90d,2) || '% (' || CASE WHEN k.fefo_pct_90d >= 98.0 THEN 'on target' ELSE 'below the 98% target' END || '). ' || k.warehouses_below_fefo_target || ' of ' || (SELECT COUNT(*) FROM bi.ier_fefo_warehouse) || ' warehouses are below target; best and worst warehouse differ by only ' || ROUND((SELECT MAX(fefo_pct) - MIN(fefo_pct) FROM bi.ier_fefo_warehouse),2) || ' pts' || CASE WHEN (SELECT MAX(fefo_pct) - MIN(fefo_pct) FROM bi.ier_fefo_warehouse) < 1 THEN ' - the gap is systemic, not local. ' ELSE '. ' END || TO_CHAR(k.out_of_order_packs_90d, 'FM999,999,999') || ' packs left the warehouse out of FEFO order.' AS takeaway FROM (SELECT * FROM bi.ier_refresh_history ORDER BY refresh_no DESC LIMIT 1) k"
+    }
+   ]
+  },
+  {
+   "id": 231,
+   "type": "stat",
+   "title": "Pipeline Refresh Status",
+   "description": "",
+   "gridPos": {
+    "x": 18,
+    "y": 0,
+    "w": 6,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#0F766E"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "orientation": "auto",
+    "text": {
+     "valueSize": 14
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT 'Refresh #' || refresh_no || ' | ' || to_char(refreshed_at, 'YYYY-MM-DD HH24:MI') || ' UTC | Data to ' || to_char(data_to, 'YYYY-MM-DD') AS refreshed FROM bi.ier_refresh_history ORDER BY refresh_no DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 232,
+   "type": "stat",
+   "title": "FEFO Compliance, Last 90 Days (Target >= 98%)",
+   "description": "Snapshots with FEFOComplianceFlag = Y / all snapshots x 100 | Grain: Percent; lot x day rows, per warehouse | Target: >= 98% (assumed) | Exclusions: Flag comes from the warehouse system; all warehouses sit near 96.5%, so the gap is systemic, not local",
+   "gridPos": {
+    "x": 0,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "decimals": 2,
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#B91C1C",
+        "value": null
+       },
+       {
+        "color": "#15803D",
+        "value": 98.0
+       }
+      ]
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "vs Prev Refresh"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#1E293B"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "orientation": "horizontal",
+    "justifyMode": "center",
+    "text": {
+     "valueSize": 28,
+     "titleSize": 12
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT fefo_pct_90d AS \"Now\", fefo_pct_90d - LAG(fefo_pct_90d) OVER (ORDER BY refresh_no) AS \"vs Prev Refresh\" FROM bi.ier_refresh_history ORDER BY refresh_no DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 233,
+   "type": "stat",
+   "title": "Warehouses Below FEFO Target",
+   "description": "Snapshots with FEFOComplianceFlag = Y / all snapshots x 100 | Grain: Percent; lot x day rows, per warehouse | Target: >= 98% (assumed) | Exclusions: Flag comes from the warehouse system; all warehouses sit near 96.5%, so the gap is systemic, not local",
+   "gridPos": {
+    "x": 6,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "decimals": 0,
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#15803D",
+        "value": null
+       },
+       {
+        "color": "#B91C1C",
+        "value": 1
+       }
+      ]
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "vs Prev Refresh"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#1E293B"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "orientation": "horizontal",
+    "justifyMode": "center",
+    "text": {
+     "valueSize": 28,
+     "titleSize": 12
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT warehouses_below_fefo_target AS \"Now\", warehouses_below_fefo_target - LAG(warehouses_below_fefo_target) OVER (ORDER BY refresh_no) AS \"vs Prev Refresh\" FROM bi.ier_refresh_history ORDER BY refresh_no DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 234,
+   "type": "stat",
+   "title": "Packs Dispatched Out of FEFO Order (90 Days)",
+   "description": "Packs shipped on snapshots where FEFOComplianceFlag = N | Grain: Packs; summed | Target: n/a | Exclusions: n/a",
+   "gridPos": {
+    "x": 12,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "decimals": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#B45309"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "vs Prev Refresh"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#1E293B"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "orientation": "horizontal",
+    "justifyMode": "center",
+    "text": {
+     "valueSize": 28,
+     "titleSize": 12
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT out_of_order_packs_90d AS \"Now\", out_of_order_packs_90d - LAG(out_of_order_packs_90d) OVER (ORDER BY refresh_no) AS \"vs Prev Refresh\" FROM bi.ier_refresh_history ORDER BY refresh_no DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 235,
+   "type": "stat",
+   "title": "Out-of-Order Dispatch Value (90 Days, USD at Cost)",
+   "description": "",
+   "gridPos": {
+    "x": 18,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#991B1B"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "orientation": "auto",
+    "text": {
+     "valueSize": 24
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT '$' || TO_CHAR(COALESCE(SUM(out_of_order_value_usd),0), 'FM999,999,990') AS v FROM bi.ier_fefo_warehouse"
+    }
+   ]
+  },
+  {
+   "id": 236,
+   "type": "barchart",
+   "title": "FEFO Compliance by Warehouse (%, Zero-Baseline, Target >= 98%)",
+   "description": "Bars start at zero, so small gaps look small: that is the honest picture. The scale runs to 110% only to leave room for the value label. The out-of-order packs chart next to it shows the size of the problem.",
+   "gridPos": {
+    "x": 0,
+    "y": 7,
+    "w": 8,
+    "h": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "min": 0,
+     "color": {
+      "mode": "thresholds"
+     },
+     "custom": {
+      "fillOpacity": 88,
+      "gradientMode": "none"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#B91C1C",
+        "value": null
+       },
+       {
+        "color": "#15803D",
+        "value": 98.0
+       }
+      ]
+     },
+     "max": 110,
+     "decimals": 2
+    },
+    "overrides": []
+   },
+   "options": {
+    "orientation": "vertical",
+    "showValue": "always",
+    "stacking": "none",
+    "legend": {
+     "showLegend": false,
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "single"
+    },
+    "barWidth": 0.65,
+    "groupWidth": 0.7,
+    "xTickLabelRotation": 0
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT warehouse_id AS \"Warehouse\", fefo_pct AS \"FEFO Compliance (%)\" FROM bi.ier_fefo_warehouse ORDER BY warehouse_id"
+    }
+   ]
+  },
+  {
+   "id": 237,
+   "type": "barchart",
+   "title": "Packs Dispatched Out of FEFO Order by Warehouse (90 Days)",
+   "description": "Packs shipped on snapshots where FEFOComplianceFlag = N | Grain: Packs; summed | Target: n/a | Exclusions: n/a",
+   "gridPos": {
+    "x": 8,
+    "y": 7,
+    "w": 8,
+    "h": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "min": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#EA580C"
+     },
+     "custom": {
+      "fillOpacity": 88,
+      "gradientMode": "none"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "orientation": "vertical",
+    "showValue": "always",
+    "stacking": "none",
+    "legend": {
+     "showLegend": false,
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "single"
+    },
+    "barWidth": 0.65,
+    "groupWidth": 0.7,
+    "xTickLabelRotation": 0
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT warehouse_id AS \"Warehouse\", out_of_order_packs AS \"Out-of-Order Packs\" FROM bi.ier_fefo_warehouse ORDER BY warehouse_id"
+    }
+   ]
+  },
+  {
+   "id": 238,
+   "type": "timeseries",
+   "title": "Monthly FEFO Compliance by Warehouse vs Target (Axis Starts at 90%)",
+   "description": "Axis is narrowed to 90-100% on purpose and labelled; all warehouses move together. Partial months (fewer than 150 snapshots per warehouse) are hidden.",
+   "gridPos": {
+    "x": 16,
+    "y": 7,
+    "w": 8,
+    "h": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "custom": {
+      "drawStyle": "line",
+      "lineInterpolation": "smooth",
+      "lineWidth": 2.5,
+      "showPoints": "never",
+      "pointSize": 4,
+      "fillOpacity": 0,
+      "gradientMode": "opacity",
+      "axisLabel": "% compliant (axis 90-100%)"
+     },
+     "min": 90,
+     "max": 100
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Assumed Target (98%)"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#B91C1C"
+        }
+       },
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "dash",
+         "dash": [
+          8,
+          6
+         ]
+        }
+       },
+       {
+        "id": "custom.fillOpacity",
+        "value": 0
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi"
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "SELECT month::timestamp AS time, warehouse_id AS metric, fefo_pct AS value FROM bi.ier_fefo_monthly WHERE snapshots >= 150 ORDER BY 1"
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "SELECT month::timestamp AS time, 98.0 AS \"Assumed Target (98%)\" FROM (SELECT DISTINCT month FROM bi.ier_fefo_monthly WHERE snapshots >= 150) m ORDER BY 1"
+    }
+   ]
+  },
+  {
+   "id": 239,
+   "type": "table",
+   "title": "Top 10 Medicines by Packs Dispatched Out of FEFO Order (Last 90 Days)",
+   "description": "",
+   "gridPos": {
+    "x": 0,
+    "y": 15,
+    "w": 14,
+    "h": 11
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "locale"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "FEFO (%)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Value (USD)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Medicine"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 180
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Therapeutic Class"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 200
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm"
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT generic_name AS \"Medicine\", therapeutic_class AS \"Therapeutic Class\", snapshots AS \"Snapshots\", breach_snapshots AS \"Breaches\", fefo_pct AS \"FEFO (%)\", out_of_order_packs AS \"Out-of-Order Packs\", out_of_order_value_usd AS \"Value (USD)\" FROM bi.ier_fefo_medicine ORDER BY out_of_order_packs DESC, breach_snapshots DESC LIMIT 10"
+    }
+   ]
+  },
+  {
+   "id": 240,
+   "type": "barchart",
+   "title": "Out-of-Order Dispatch Value by Warehouse (USD at Cost, 90 Days)",
+   "description": "",
+   "gridPos": {
+    "x": 14,
+    "y": 15,
+    "w": 10,
+    "h": 11
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currencyUSD",
+     "min": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#B91C1C"
+     },
+     "custom": {
+      "fillOpacity": 88,
+      "gradientMode": "none"
+     },
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "orientation": "vertical",
+    "showValue": "always",
+    "stacking": "none",
+    "legend": {
+     "showLegend": false,
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "single"
+    },
+    "barWidth": 0.65,
+    "groupWidth": 0.7,
+    "xTickLabelRotation": 0
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT warehouse_id AS \"Warehouse\", out_of_order_value_usd AS \"Value (USD)\" FROM bi.ier_fefo_warehouse ORDER BY warehouse_id"
+    }
+   ]
+  },
+  {
+   "id": 241,
+   "type": "table",
+   "title": "Warehouse FEFO Scorecard (Last 90 Days)",
+   "description": "",
+   "gridPos": {
+    "x": 0,
+    "y": 26,
+    "w": 24,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "locale"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "FEFO (%)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Out-of-Order Share of Shipped (%)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Value (USD)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Warehouse"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 120
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Name"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 260
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Status"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 130
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background",
+         "mode": "basic"
+        }
+       },
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "▲ On target": {
+            "color": "dark-green",
+            "index": 0
+           },
+           "▼ Below target": {
+            "color": "dark-red",
+            "index": 1
+           },
+           "▲ Within limit": {
+            "color": "dark-green",
+            "index": 2
+           },
+           "▼ Above limit": {
+            "color": "dark-red",
+            "index": 3
+           }
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm"
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT warehouse_id AS \"Warehouse\", warehouse_name AS \"Name\", snapshots AS \"Snapshots\", compliant_snapshots AS \"Compliant\", fefo_pct AS \"FEFO (%)\", out_of_order_packs AS \"Out-of-Order Packs\", ROUND(100.0*out_of_order_packs/NULLIF(shipped_packs,0),2) AS \"Out-of-Order Share of Shipped (%)\", out_of_order_value_usd AS \"Value (USD)\", CASE WHEN fefo_pct >= 98.0 THEN '▲ On target' ELSE '▼ Below target' END AS \"Status\" FROM bi.ier_fefo_warehouse ORDER BY fefo_pct"
+    }
+   ]
+  },
+  {
+   "id": 242,
+   "type": "text",
+   "title": "Data Governance & Metric Contracts",
+   "description": "",
+   "gridPos": {
+    "x": 0,
+    "y": 35,
+    "w": 24,
+    "h": 5
+   },
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {
+    "mode": "markdown",
+    "content": "**Governance & Data Lineage:** Records from 2026-01 onward are synthetic refresh batches made by our oversampling step (30 days of new warehouse snapshots per batch). Step changes after 2025-12 come from that generator, not from business performance. Targets and the 3x overstock multiple are assumptions.  \n**Metric Contracts (hover `(i)` on panels for details):** **FEFO compliance**: Snapshots with FEFOComplianceFlag = Y / all snapshots x 100 | Grain: Percent; lot x day rows, per warehouse | Target: >= 98% (assumed) | Exclusions: Flag comes from the warehouse system; all warehouses sit near 96.5%, so the gap is systemic, not local | **Packs dispatched out of FEFO order**: Packs shipped on snapshots where FEFOComplianceFlag = N | Grain: Packs; summed | Target: n/a | Exclusions: n/a | **Change vs previous refresh**: Value after the latest BI refresh minus value after the refresh before it | Grain: Same unit as the KPI | Target: n/a | Exclusions: First refresh has no previous value"
+   }
+  }
+ ],
+ "templating": {
+  "list": []
+ },
+ "annotations": {
+  "list": []
+ }
+}

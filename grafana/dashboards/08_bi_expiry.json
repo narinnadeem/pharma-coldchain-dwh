@@ -1,0 +1,1354 @@
+{
+ "uid": "bi-expiry",
+ "title": "BI 5 - Near-Expiry Risk Matrix",
+ "description": "Warehouse quality view: stock expiring within 30/60/90 days and money at risk",
+ "tags": [
+  "pharma",
+  "bi",
+  "ier"
+ ],
+ "timezone": "browser",
+ "schemaVersion": 39,
+ "version": 1,
+ "refresh": "10s",
+ "time": {
+  "from": "2022-12-01T00:00:00.000Z",
+  "to": "now+1y"
+ },
+ "editable": true,
+ "graphTooltip": 1,
+ "panels": [
+  {
+   "id": 216,
+   "type": "text",
+   "title": "Purpose & Decision",
+   "description": "",
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 9,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {
+    "mode": "markdown",
+    "content": "**Q:** Which medicines will expire within 30, 60 or 90 days, and how much money is at risk?  \n**Action:** Dispatch 0-30 day lots first (FEFO), move or discount the rest, and do not reorder a medicine while at-risk stock of it is still on the shelf."
+   }
+  },
+  {
+   "id": 217,
+   "type": "stat",
+   "title": "Key Takeaway (Auto-Updated on Refresh)",
+   "description": "",
+   "gridPos": {
+    "x": 9,
+    "y": 0,
+    "w": 9,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#1E3A8A"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "orientation": "auto",
+    "text": {
+     "valueSize": 14
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT '$' || TO_CHAR(k.near90_value_usd, 'FM999,999,990') || ' of stock (' || TO_CHAR(k.near90_packs, 'FM999,999,999') || ' packs in ' || k.near90_lots || ' lots) expires within 90 days = ' || ROUND(k.near90_pct,2) || '% of stock value (' || CASE WHEN k.near90_pct <= 2.0 THEN 'within' ELSE 'above' END || ' the 2% limit); $' || TO_CHAR(k.near30_value_usd, 'FM999,999,990') || ' expires within 30 days. Biggest exposure: ' || COALESCE((SELECT generic_name || ' in ' || warehouse_id FROM bi.ier_near_expiry WHERE expiry_bucket IN ('0-30 days','31-60 days','61-90 days') GROUP BY generic_name, warehouse_id ORDER BY SUM(value_cost_usd) DESC LIMIT 1), 'none') || '.' AS takeaway FROM (SELECT * FROM bi.ier_refresh_history ORDER BY refresh_no DESC LIMIT 1) k"
+    }
+   ]
+  },
+  {
+   "id": 218,
+   "type": "stat",
+   "title": "Pipeline Refresh Status",
+   "description": "",
+   "gridPos": {
+    "x": 18,
+    "y": 0,
+    "w": 6,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#0F766E"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "orientation": "auto",
+    "text": {
+     "valueSize": 14
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT 'Refresh #' || refresh_no || ' | ' || to_char(refreshed_at, 'YYYY-MM-DD HH24:MI') || ' UTC | Data to ' || to_char(data_to, 'YYYY-MM-DD') AS refreshed FROM bi.ier_refresh_history ORDER BY refresh_no DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 219,
+   "type": "stat",
+   "title": "Value Expiring Within 30 Days (USD at Cost)",
+   "description": "Closing packs x unit manufacturing cost (the price version valid on the snapshot date, SCD2 point-in-time) for lots with 0 to 30, 31 to 60 or 61 to 90 days to expiry | Grain: USD; lot x day, summed | Target: At-risk share of stock value <= 2% (assumed) | Exclusions: Lots with 0 stock excluded; wholesale value also stored (value_wholesale_usd)",
+   "gridPos": {
+    "x": 0,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currencyUSD",
+     "decimals": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#991B1B"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "vs Prev Refresh"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#1E293B"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "orientation": "horizontal",
+    "justifyMode": "center",
+    "text": {
+     "valueSize": 28,
+     "titleSize": 12
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT near30_value_usd AS \"Now\", near30_value_usd - LAG(near30_value_usd) OVER (ORDER BY refresh_no) AS \"vs Prev Refresh\" FROM bi.ier_refresh_history ORDER BY refresh_no DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 220,
+   "type": "stat",
+   "title": "Value Expiring Within 90 Days (USD at Cost)",
+   "description": "Closing packs x unit manufacturing cost (the price version valid on the snapshot date, SCD2 point-in-time) for lots with 0 to 30, 31 to 60 or 61 to 90 days to expiry | Grain: USD; lot x day, summed | Target: At-risk share of stock value <= 2% (assumed) | Exclusions: Lots with 0 stock excluded; wholesale value also stored (value_wholesale_usd)",
+   "gridPos": {
+    "x": 6,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currencyUSD",
+     "decimals": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#B45309"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "vs Prev Refresh"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#1E293B"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "orientation": "horizontal",
+    "justifyMode": "center",
+    "text": {
+     "valueSize": 28,
+     "titleSize": 12
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT near90_value_usd AS \"Now\", near90_value_usd - LAG(near90_value_usd) OVER (ORDER BY refresh_no) AS \"vs Prev Refresh\" FROM bi.ier_refresh_history ORDER BY refresh_no DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 221,
+   "type": "stat",
+   "title": "Near-Expiry Share of Stock Value (Limit <= 2%)",
+   "description": "Value of stock expiring within 90 days / total stock value x 100 | Grain: Percent | Target: <= 2% (assumed) | Exclusions: Same as above",
+   "gridPos": {
+    "x": 12,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "decimals": 2,
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#15803D",
+        "value": null
+       },
+       {
+        "color": "#B91C1C",
+        "value": 2.01
+       }
+      ]
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "vs Prev Refresh"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#1E293B"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "orientation": "horizontal",
+    "justifyMode": "center",
+    "text": {
+     "valueSize": 28,
+     "titleSize": 12
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT near90_pct AS \"Now\", near90_pct - LAG(near90_pct) OVER (ORDER BY refresh_no) AS \"vs Prev Refresh\" FROM bi.ier_refresh_history ORDER BY refresh_no DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 222,
+   "type": "stat",
+   "title": "Lots Expiring Within 90 Days",
+   "description": "Closing packs x unit manufacturing cost (the price version valid on the snapshot date, SCD2 point-in-time) for lots with 0 to 30, 31 to 60 or 61 to 90 days to expiry | Grain: USD; lot x day, summed | Target: At-risk share of stock value <= 2% (assumed) | Exclusions: Lots with 0 stock excluded; wholesale value also stored (value_wholesale_usd)",
+   "gridPos": {
+    "x": 18,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "decimals": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#7C2D12"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "vs Prev Refresh"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#1E293B"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "orientation": "horizontal",
+    "justifyMode": "center",
+    "text": {
+     "valueSize": 28,
+     "titleSize": 12
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT near90_lots AS \"Now\", near90_lots - LAG(near90_lots) OVER (ORDER BY refresh_no) AS \"vs Prev Refresh\" FROM bi.ier_refresh_history ORDER BY refresh_no DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 223,
+   "type": "table",
+   "title": "Near-Expiry Risk Matrix: Medicine x Days to Expiry (USD at Cost, Top 12; 91-180 days = watch list)",
+   "description": "Cell colour: dark green = nothing at risk, amber = some value, red = USD 1,000 or more. Grey cells (91-180 days) are a watch list: not part of the 90-day KPI, but they become at-risk stock within three months.",
+   "gridPos": {
+    "x": 0,
+    "y": 7,
+    "w": 15,
+    "h": 11
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "locale"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "0-30 days"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "31-60 days"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "61-90 days"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "91-180 days"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Total <= 90 days"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Medicine"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 170
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Therapeutic Class"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 190
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Cold Chain"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 90
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "0-30 days"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background",
+         "mode": "basic"
+        }
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "thresholds"
+        }
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "color": "#14532D",
+           "value": null
+          },
+          {
+           "color": "#B45309",
+           "value": 1
+          },
+          {
+           "color": "#B91C1C",
+           "value": 1000
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "31-60 days"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background",
+         "mode": "basic"
+        }
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "thresholds"
+        }
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "color": "#14532D",
+           "value": null
+          },
+          {
+           "color": "#B45309",
+           "value": 1
+          },
+          {
+           "color": "#B91C1C",
+           "value": 1000
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "61-90 days"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background",
+         "mode": "basic"
+        }
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "thresholds"
+        }
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "color": "#14532D",
+           "value": null
+          },
+          {
+           "color": "#B45309",
+           "value": 1
+          },
+          {
+           "color": "#B91C1C",
+           "value": 1000
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "91-180 days"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background",
+         "mode": "basic"
+        }
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "thresholds"
+        }
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "color": "#1E293B",
+           "value": null
+          },
+          {
+           "color": "#475569",
+           "value": 1
+          },
+          {
+           "color": "#64748B",
+           "value": 5000
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm"
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT generic_name AS \"Medicine\", therapeutic_class AS \"Therapeutic Class\", cold_chain_flag AS \"Cold Chain\", COALESCE(SUM(value_cost_usd) FILTER (WHERE expiry_bucket = '0-30 days'), 0) AS \"0-30 days\", COALESCE(SUM(value_cost_usd) FILTER (WHERE expiry_bucket = '31-60 days'), 0) AS \"31-60 days\", COALESCE(SUM(value_cost_usd) FILTER (WHERE expiry_bucket = '61-90 days'), 0) AS \"61-90 days\", COALESCE(SUM(value_cost_usd) FILTER (WHERE expiry_bucket = '91-180 days'), 0) AS \"91-180 days\", COALESCE(SUM(value_cost_usd) FILTER (WHERE expiry_bucket IN ('0-30 days','31-60 days','61-90 days')), 0) AS \"Total <= 90 days\" FROM bi.ier_near_expiry WHERE expiry_bucket IN ('0-30 days','31-60 days','61-90 days','91-180 days') GROUP BY 1, 2, 3 ORDER BY 8 DESC, 7 DESC LIMIT 12"
+    }
+   ]
+  },
+  {
+   "id": 224,
+   "type": "barchart",
+   "title": "Value at Risk by Days to Expiry (USD at Cost, Zero-Baseline)",
+   "description": "Closing packs x unit manufacturing cost (the price version valid on the snapshot date, SCD2 point-in-time) for lots with 0 to 30, 31 to 60 or 61 to 90 days to expiry | Grain: USD; lot x day, summed | Target: At-risk share of stock value <= 2% (assumed) | Exclusions: Lots with 0 stock excluded; wholesale value also stored (value_wholesale_usd)",
+   "gridPos": {
+    "x": 15,
+    "y": 7,
+    "w": 9,
+    "h": 11
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currencyUSD",
+     "min": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#2563EB"
+     },
+     "custom": {
+      "fillOpacity": 88,
+      "gradientMode": "none"
+     },
+     "decimals": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "0-30 days"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#B91C1C"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "31-60 days"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#EA580C"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "61-90 days"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#F59E0B"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "91-180 days"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#64748B"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "orientation": "vertical",
+    "showValue": "always",
+    "stacking": "none",
+    "legend": {
+     "showLegend": true,
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "single"
+    },
+    "barWidth": 0.65,
+    "groupWidth": 0.7,
+    "xTickLabelRotation": 0
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT 'Latest day' AS \"Position\", SUM(value_cost_usd) FILTER (WHERE expiry_bucket = '0-30 days') AS \"0-30 days\", SUM(value_cost_usd) FILTER (WHERE expiry_bucket = '31-60 days') AS \"31-60 days\", SUM(value_cost_usd) FILTER (WHERE expiry_bucket = '61-90 days') AS \"61-90 days\", SUM(value_cost_usd) FILTER (WHERE expiry_bucket = '91-180 days') AS \"91-180 days\" FROM bi.ier_near_expiry WHERE expiry_bucket IN ('0-30 days','31-60 days','61-90 days','91-180 days')"
+    }
+   ]
+  },
+  {
+   "id": 225,
+   "type": "barchart",
+   "title": "Value Expiring Within 90 Days by Warehouse (USD at Cost)",
+   "description": "",
+   "gridPos": {
+    "x": 0,
+    "y": 18,
+    "w": 12,
+    "h": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currencyUSD",
+     "min": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#2563EB"
+     },
+     "custom": {
+      "fillOpacity": 88,
+      "gradientMode": "none"
+     },
+     "decimals": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "0-30 days"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#B91C1C"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "31-60 days"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#EA580C"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "61-90 days"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#F59E0B"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "orientation": "vertical",
+    "showValue": "auto",
+    "stacking": "normal",
+    "legend": {
+     "showLegend": true,
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "single"
+    },
+    "barWidth": 0.65,
+    "groupWidth": 0.7,
+    "xTickLabelRotation": 0
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT warehouse_id AS \"Warehouse\", COALESCE(SUM(value_cost_usd) FILTER (WHERE expiry_bucket = '0-30 days'), 0) AS \"0-30 days\", COALESCE(SUM(value_cost_usd) FILTER (WHERE expiry_bucket = '31-60 days'), 0) AS \"31-60 days\", COALESCE(SUM(value_cost_usd) FILTER (WHERE expiry_bucket = '61-90 days'), 0) AS \"61-90 days\" FROM bi.ier_near_expiry WHERE expiry_bucket IN ('0-30 days','31-60 days','61-90 days') GROUP BY 1 ORDER BY 1"
+    }
+   ]
+  },
+  {
+   "id": 226,
+   "type": "timeseries",
+   "title": "Month-End Value Expiring Within 90 Days (USD at Cost)",
+   "description": "Month-end position. Records from 2026 onward are synthetic refresh batches.",
+   "gridPos": {
+    "x": 12,
+    "y": 18,
+    "w": 12,
+    "h": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currencyUSD",
+     "custom": {
+      "drawStyle": "line",
+      "lineInterpolation": "smooth",
+      "lineWidth": 2.5,
+      "showPoints": "never",
+      "pointSize": 4,
+      "fillOpacity": 16,
+      "gradientMode": "opacity",
+      "axisLabel": "USD at cost (month-end)"
+     },
+     "min": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "0-30 days"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#B91C1C"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "31-60 days"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#EA580C"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "61-90 days"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#F59E0B"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi"
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "SELECT month::timestamp AS time, COALESCE(SUM(value_cost_usd) FILTER (WHERE expiry_bucket = '0-30 days'), 0) AS \"0-30 days\" FROM bi.ier_expiry_trend GROUP BY 1 ORDER BY 1"
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "SELECT month::timestamp AS time, COALESCE(SUM(value_cost_usd) FILTER (WHERE expiry_bucket = '31-60 days'), 0) AS \"31-60 days\" FROM bi.ier_expiry_trend GROUP BY 1 ORDER BY 1"
+    },
+    {
+     "refId": "C",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "SELECT month::timestamp AS time, COALESCE(SUM(value_cost_usd) FILTER (WHERE expiry_bucket = '61-90 days'), 0) AS \"61-90 days\" FROM bi.ier_expiry_trend GROUP BY 1 ORDER BY 1"
+    }
+   ]
+  },
+  {
+   "id": 227,
+   "type": "table",
+   "title": "Warehouse Near-Expiry Scorecard",
+   "description": "",
+   "gridPos": {
+    "x": 0,
+    "y": 26,
+    "w": 24,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "locale"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Value <= 30 days (USD)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Value <= 90 days (USD)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Warehouse Stock Value (USD)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Share of Stock Value (%)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Warehouse"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 120
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Status"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 130
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background",
+         "mode": "basic"
+        }
+       },
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "▲ On target": {
+            "color": "dark-green",
+            "index": 0
+           },
+           "▼ Below target": {
+            "color": "dark-red",
+            "index": 1
+           },
+           "▲ Within limit": {
+            "color": "dark-green",
+            "index": 2
+           },
+           "▼ Above limit": {
+            "color": "dark-red",
+            "index": 3
+           }
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm"
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "WITH s AS (SELECT warehouse_id, SUM(stock_value_cost_usd) AS v FROM bi.ier_stock_status GROUP BY 1), n AS (SELECT warehouse_id, SUM(lots) AS lots, SUM(packs) AS packs, SUM(value_cost_usd) FILTER (WHERE expiry_bucket = '0-30 days') AS v30, SUM(value_cost_usd) AS v90 FROM bi.ier_near_expiry WHERE expiry_bucket IN ('0-30 days','31-60 days','61-90 days') GROUP BY 1) SELECT s.warehouse_id AS \"Warehouse\", COALESCE(n.lots,0) AS \"Lots <= 90 days\", COALESCE(n.packs,0) AS \"Packs <= 90 days\", COALESCE(n.v30,0) AS \"Value <= 30 days (USD)\", COALESCE(n.v90,0) AS \"Value <= 90 days (USD)\", s.v AS \"Warehouse Stock Value (USD)\", ROUND(100.0*COALESCE(n.v90,0)/NULLIF(s.v,0),2) AS \"Share of Stock Value (%)\", CASE WHEN 100.0*COALESCE(n.v90,0)/NULLIF(s.v,0) > 2.0 THEN '▼ Above limit' ELSE '▲ Within limit' END AS \"Status\" FROM s LEFT JOIN n ON n.warehouse_id = s.warehouse_id ORDER BY COALESCE(n.v90,0) DESC"
+    }
+   ]
+  },
+  {
+   "id": 228,
+   "type": "text",
+   "title": "Data Governance & Metric Contracts",
+   "description": "",
+   "gridPos": {
+    "x": 0,
+    "y": 35,
+    "w": 24,
+    "h": 5
+   },
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {
+    "mode": "markdown",
+    "content": "**Governance & Data Lineage:** Records from 2026-01 onward are synthetic refresh batches made by our oversampling step (30 days of new warehouse snapshots per batch). Step changes after 2025-12 come from that generator, not from business performance. Targets and the 3x overstock multiple are assumptions.  \n**Metric Contracts (hover `(i)` on panels for details):** **Near-expiry value at risk**: Closing packs x unit manufacturing cost (the price version valid on the snapshot date, SCD2 point-in-time) for lots with 0 to 30, 31 to 60 or 61 to 90 days to expiry | Grain: USD; lot x day, summed | Target: At-risk share of stock value <= 2% (assumed) | Exclusions: Lots with 0 stock excluded; wholesale value also stored (value_wholesale_usd) | **Near-expiry share of stock value**: Value of stock expiring within 90 days / total stock value x 100 | Grain: Percent | Target: <= 2% (assumed) | Exclusions: Same as above | **Change vs previous refresh**: Value after the latest BI refresh minus value after the refresh before it | Grain: Same unit as the KPI | Target: n/a | Exclusions: First refresh has no previous value"
+   }
+  }
+ ],
+ "templating": {
+  "list": []
+ },
+ "annotations": {
+  "list": []
+ }
+}

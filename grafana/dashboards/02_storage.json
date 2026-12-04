@@ -7,7 +7,7 @@
  ],
  "timezone": "browser",
  "schemaVersion": 39,
- "version": 1,
+ "version": 5,
  "refresh": "10s",
  "time": {
   "from": "now-7d",
@@ -502,6 +502,148 @@
     "showHeader": true,
     "cellHeight": "sm"
    }
+  },
+  {
+   "id": 22,
+   "type": "stat",
+   "title": "Parquet partitions size (MB)",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 29,
+    "w": 6,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT size_mb FROM staging.metrics_footprint WHERE component = 'parquet_partitions' ORDER BY snapshot_ts DESC LIMIT 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "decmbytes",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "green"
+     },
+     "decimals": 1
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "auto",
+    "orientation": "auto"
+   },
+   "description": "Size of the Parquet copy of Fact_InventorySnapshot, partitioned by SnapshotYear / SnapshotMonth. [IER extension]"
+  },
+  {
+   "id": 23,
+   "type": "table",
+   "title": "IER mart tables: rows (latest snapshot)",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "gridPos": {
+    "x": 6,
+    "y": 29,
+    "w": 9,
+    "h": 11
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT table_name, row_count FROM staging.metrics_storage WHERE layer = 'mart' AND table_name IN ('Fact_InventorySnapshot','Fact_ManufacturingBatch','Fact_DeliveryLine','Fact_StockCoverDaily','Dim_Calendar','Dim_Warehouse','Dim_Plant','Dim_Lot','Dim_InventoryFlags','Dim_ExpiryBucket','Dim_MedicinePolicy') AND snapshot_ts = (SELECT MAX(snapshot_ts) FROM staging.metrics_storage) ORDER BY row_count DESC"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm"
+   },
+   "description": "Star schema of Phase 2: 4 fact tables and 7 dimensions. [IER extension]"
+  },
+  {
+   "id": 24,
+   "type": "timeseries",
+   "title": "IER snapshot growth per refresh (staging vs mart)",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "gridPos": {
+    "x": 15,
+    "y": 29,
+    "w": 9,
+    "h": 11
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "SELECT snapshot_ts AS time, layer || ': ' || table_name AS metric, row_count AS value FROM staging.metrics_storage WHERE table_name IN ('stg_warehouse_snapshot','Fact_InventorySnapshot') AND $__timeFilter(snapshot_ts) ORDER BY 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 2,
+      "showPoints": "always",
+      "pointSize": 8,
+      "fillOpacity": 10
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi"
+    }
+   },
+   "description": "Staging and mart row counts of the daily warehouse snapshots must grow together. Lines appear after two or more refreshes. [IER extension]"
   }
  ],
  "templating": {

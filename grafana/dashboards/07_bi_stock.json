@@ -1,0 +1,1418 @@
+{
+ "uid": "bi-stock",
+ "title": "BI 4 - Warehouse Stockout vs Overstock Monitoring",
+ "description": "Inventory planner view: days of cover, stockout and overstock by warehouse",
+ "tags": [
+  "pharma",
+  "bi",
+  "ier"
+ ],
+ "timezone": "browser",
+ "schemaVersion": 39,
+ "version": 1,
+ "refresh": "10s",
+ "time": {
+  "from": "2022-12-01T00:00:00.000Z",
+  "to": "now+1y"
+ },
+ "editable": true,
+ "graphTooltip": 1,
+ "panels": [
+  {
+   "id": 201,
+   "type": "text",
+   "title": "Purpose & Decision",
+   "description": "",
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 9,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {
+    "mode": "markdown",
+    "content": "**Q:** Which warehouses are running out of medicines, and where are we holding too much stock?  \n**Action:** Replenish Stockout and Critical medicines first, pause replenishment for Overstock pairs, and move stock between warehouses before ordering more."
+   }
+  },
+  {
+   "id": 202,
+   "type": "stat",
+   "title": "Key Takeaway (Auto-Updated on Refresh)",
+   "description": "",
+   "gridPos": {
+    "x": 9,
+    "y": 0,
+    "w": 9,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#1E3A8A"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "orientation": "auto",
+    "text": {
+     "valueSize": 14
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT k.stockout_pairs || ' of ' || k.active_pairs || ' active medicine-warehouse pairs are in Stockout (' || ROUND(k.stockout_pct,1) || '%, ' || CASE WHEN k.stockout_pct <= 10.0 THEN 'within' ELSE 'above' END || ' the 10% limit) while ' || ROUND(k.overstock_pct,1) || '% are in Overstock (' || CASE WHEN k.overstock_pct <= 25.0 THEN 'within' ELSE 'above' END || ' the 25% limit). ' || CASE WHEN k.stockout_pct > 10.0 AND k.overstock_pct > 25.0 THEN 'Shortage and surplus exist at the same time: stock is in the wrong place. ' ELSE '' END || 'Most stockouts: ' || COALESCE((SELECT warehouse_id || ' (' || COUNT(*) || ')' FROM bi.ier_stock_status WHERE cover_status = 'Stockout' GROUP BY warehouse_id ORDER BY COUNT(*) DESC, warehouse_id LIMIT 1), 'none') || '.' AS takeaway FROM (SELECT * FROM bi.ier_refresh_history ORDER BY refresh_no DESC LIMIT 1) k"
+    }
+   ]
+  },
+  {
+   "id": 203,
+   "type": "stat",
+   "title": "Pipeline Refresh Status",
+   "description": "",
+   "gridPos": {
+    "x": 18,
+    "y": 0,
+    "w": 6,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#0F766E"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "orientation": "auto",
+    "text": {
+     "valueSize": 14
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT 'Refresh #' || refresh_no || ' | ' || to_char(refreshed_at, 'YYYY-MM-DD HH24:MI') || ' UTC | Data to ' || to_char(data_to, 'YYYY-MM-DD') AS refreshed FROM bi.ier_refresh_history ORDER BY refresh_no DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 204,
+   "type": "stat",
+   "title": "Stockout Share (Limit <= 10%)",
+   "description": "Stockout pairs / active pairs x 100. Stockout = zero stock on hand for a warehouse x medicine pair that shipped packs in the last 30 days | Grain: Percent; warehouse x medicine pair on the latest snapshot day | Target: <= 10% (assumed) | Exclusions: Inactive pairs (no stock and no demand) are not counted as active",
+   "gridPos": {
+    "x": 0,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "decimals": 1,
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#15803D",
+        "value": null
+       },
+       {
+        "color": "#B91C1C",
+        "value": 10.01
+       }
+      ]
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "vs Prev Refresh"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#1E293B"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "orientation": "horizontal",
+    "justifyMode": "center",
+    "text": {
+     "valueSize": 28,
+     "titleSize": 12
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT stockout_pct AS \"Now\", stockout_pct - LAG(stockout_pct) OVER (ORDER BY refresh_no) AS \"vs Prev Refresh\" FROM bi.ier_refresh_history ORDER BY refresh_no DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 205,
+   "type": "stat",
+   "title": "Overstock Share (Limit <= 25%)",
+   "description": "Overstock pairs / active pairs x 100. Overstock = days of cover above 3 x the medicine's safety stock days, OR stock on hand with no shipment in the last 30 days (dormant stock) | Grain: Percent; warehouse x medicine pair on the latest snapshot day | Target: <= 25% (assumed) | Exclusions: Inactive pairs excluded; the 3x multiple is an assumption",
+   "gridPos": {
+    "x": 6,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "decimals": 1,
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#15803D",
+        "value": null
+       },
+       {
+        "color": "#B91C1C",
+        "value": 25.01
+       }
+      ]
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "vs Prev Refresh"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#1E293B"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "orientation": "horizontal",
+    "justifyMode": "center",
+    "text": {
+     "valueSize": 28,
+     "titleSize": 12
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT overstock_pct AS \"Now\", overstock_pct - LAG(overstock_pct) OVER (ORDER BY refresh_no) AS \"vs Prev Refresh\" FROM bi.ier_refresh_history ORDER BY refresh_no DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 206,
+   "type": "stat",
+   "title": "Stockout + Critical Pairs (Count)",
+   "description": "Stockout: cover 0 | Critical: < 0.5 x safety stock days | Low: < 1 x | Healthy: 1 to 3 x | Overstock: > 3 x or dormant | Inactive: no stock, no demand | Grain: Label per warehouse x medicine pair | Target: n/a | Exclusions: n/a",
+   "gridPos": {
+    "x": 12,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "decimals": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#B45309"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "vs Prev Refresh"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#1E293B"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "orientation": "horizontal",
+    "justifyMode": "center",
+    "text": {
+     "valueSize": 28,
+     "titleSize": 12
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT at_risk_pairs AS \"Now\", at_risk_pairs - LAG(at_risk_pairs) OVER (ORDER BY refresh_no) AS \"vs Prev Refresh\" FROM bi.ier_refresh_history ORDER BY refresh_no DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 207,
+   "type": "stat",
+   "title": "Peak Warehouse Utilisation (Limit <= 60%)",
+   "description": "Total closing stock of all lots / warehouse total capacity x 100 | Grain: Percent; per warehouse | Target: <= 60% (assumed) | Exclusions: Capacity is fixed per warehouse in the source file",
+   "gridPos": {
+    "x": 18,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "decimals": 1,
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#15803D",
+        "value": null
+       },
+       {
+        "color": "#B91C1C",
+        "value": 60.01
+       }
+      ]
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "vs Prev Refresh"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#1E293B"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "orientation": "horizontal",
+    "justifyMode": "center",
+    "text": {
+     "valueSize": 28,
+     "titleSize": 12
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT max_utilisation_pct AS \"Now\", max_utilisation_pct - LAG(max_utilisation_pct) OVER (ORDER BY refresh_no) AS \"vs Prev Refresh\" FROM bi.ier_refresh_history ORDER BY refresh_no DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 208,
+   "type": "barchart",
+   "title": "Stock Status by Warehouse (Active Medicine-Warehouse Pairs, Latest Day)",
+   "description": "Stockout: cover 0 | Critical: < 0.5 x safety stock days | Low: < 1 x | Healthy: 1 to 3 x | Overstock: > 3 x or dormant | Inactive: no stock, no demand | Grain: Label per warehouse x medicine pair | Target: n/a | Exclusions: n/a",
+   "gridPos": {
+    "x": 0,
+    "y": 7,
+    "w": 12,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "min": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#2563EB"
+     },
+     "custom": {
+      "fillOpacity": 88,
+      "gradientMode": "none"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Stockout"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#B91C1C"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Critical"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#EA580C"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Low"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#F59E0B"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Healthy"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#15803D"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Overstock"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#2563EB"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "orientation": "vertical",
+    "showValue": "auto",
+    "stacking": "normal",
+    "legend": {
+     "showLegend": true,
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "single"
+    },
+    "barWidth": 0.65,
+    "groupWidth": 0.7,
+    "xTickLabelRotation": 0
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT warehouse_id AS \"Warehouse\", COUNT(*) FILTER (WHERE cover_status = 'Stockout') AS \"Stockout\", COUNT(*) FILTER (WHERE cover_status = 'Critical') AS \"Critical\", COUNT(*) FILTER (WHERE cover_status = 'Low') AS \"Low\", COUNT(*) FILTER (WHERE cover_status = 'Healthy') AS \"Healthy\", COUNT(*) FILTER (WHERE cover_status = 'Overstock') AS \"Overstock\" FROM bi.ier_stock_status WHERE cover_status <> 'Inactive' GROUP BY 1 ORDER BY 1"
+    }
+   ]
+  },
+  {
+   "id": 209,
+   "type": "timeseries",
+   "title": "Monthly Stockout and Overstock Share vs Limits (10% / 25%)",
+   "description": "Solid = share of active pairs at month-end; dashed = assumed limits. Months with fewer than 20 active pairs (the ramp-up of the source file) are hidden because their shares are not comparable.",
+   "gridPos": {
+    "x": 12,
+    "y": 7,
+    "w": 12,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "custom": {
+      "drawStyle": "line",
+      "lineInterpolation": "smooth",
+      "lineWidth": 2.5,
+      "showPoints": "never",
+      "pointSize": 4,
+      "fillOpacity": 16,
+      "gradientMode": "opacity",
+      "axisLabel": "% of active pairs (month-end)"
+     },
+     "min": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Stockout Share (%)"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#B91C1C"
+        }
+       },
+       {
+        "id": "custom.fillOpacity",
+        "value": 18
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Overstock Share (%)"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#2563EB"
+        }
+       },
+       {
+        "id": "custom.fillOpacity",
+        "value": 18
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Stockout Limit (10%)"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#B91C1C"
+        }
+       },
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "dash",
+         "dash": [
+          8,
+          6
+         ]
+        }
+       },
+       {
+        "id": "custom.fillOpacity",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Overstock Limit (25%)"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#2563EB"
+        }
+       },
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "dash",
+         "dash": [
+          8,
+          6
+         ]
+        }
+       },
+       {
+        "id": "custom.fillOpacity",
+        "value": 0
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi"
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "SELECT month::timestamp AS time, ROUND(100.0*SUM(pairs) FILTER (WHERE cover_status = 'Stockout')/NULLIF(SUM(pairs) FILTER (WHERE cover_status <> 'Inactive'),0),2) AS \"Stockout Share (%)\" FROM bi.ier_status_trend GROUP BY 1 HAVING SUM(pairs) FILTER (WHERE cover_status <> 'Inactive') >= 20 ORDER BY 1"
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "SELECT month::timestamp AS time, ROUND(100.0*SUM(pairs) FILTER (WHERE cover_status = 'Overstock')/NULLIF(SUM(pairs) FILTER (WHERE cover_status <> 'Inactive'),0),2) AS \"Overstock Share (%)\" FROM bi.ier_status_trend GROUP BY 1 HAVING SUM(pairs) FILTER (WHERE cover_status <> 'Inactive') >= 20 ORDER BY 1"
+    },
+    {
+     "refId": "C",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "SELECT month::timestamp AS time, 10.0 AS \"Stockout Limit (10%)\" FROM (SELECT month FROM bi.ier_status_trend GROUP BY month HAVING SUM(pairs) FILTER (WHERE cover_status <> 'Inactive') >= 20) m ORDER BY 1"
+    },
+    {
+     "refId": "D",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "SELECT month::timestamp AS time, 25.0 AS \"Overstock Limit (25%)\" FROM (SELECT month FROM bi.ier_status_trend GROUP BY month HAVING SUM(pairs) FILTER (WHERE cover_status <> 'Inactive') >= 20) m ORDER BY 1"
+    }
+   ]
+  },
+  {
+   "id": 210,
+   "type": "barchart",
+   "title": "Warehouse Utilisation (Stock / Capacity, Latest Month-End, Zero-Baseline)",
+   "description": "Total closing stock of all lots / warehouse total capacity x 100 | Grain: Percent; per warehouse | Target: <= 60% (assumed) | Exclusions: Capacity is fixed per warehouse in the source file | Green = within the limit, red = above it. Bars start at zero; the scale ends at 100%.",
+   "gridPos": {
+    "x": 0,
+    "y": 16,
+    "w": 8,
+    "h": 11
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "min": 0,
+     "color": {
+      "mode": "thresholds"
+     },
+     "custom": {
+      "fillOpacity": 88,
+      "gradientMode": "none"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#15803D",
+        "value": null
+       },
+       {
+        "color": "#B91C1C",
+        "value": 60.01
+       }
+      ]
+     },
+     "max": 100,
+     "decimals": 1
+    },
+    "overrides": []
+   },
+   "options": {
+    "orientation": "vertical",
+    "showValue": "always",
+    "stacking": "none",
+    "legend": {
+     "showLegend": false,
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "single"
+    },
+    "barWidth": 0.65,
+    "groupWidth": 0.7,
+    "xTickLabelRotation": 0
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT warehouse_id AS \"Warehouse\", utilisation_pct AS \"Utilisation (%)\" FROM (SELECT * FROM bi.ier_utilisation_monthly WHERE month = (SELECT MAX(month) FROM bi.ier_utilisation_monthly)) x ORDER BY warehouse_id"
+    }
+   ]
+  },
+  {
+   "id": 211,
+   "type": "table",
+   "title": "Priority Replenishment: Stockout and Critical Pairs (Top 10 by Daily Demand)",
+   "description": "Closing stock / (packs shipped in the last 30 days / 30). Shown capped at 365 days because shipping is lumpy | Grain: Days; warehouse x medicine pair x day | Target: Safety stock days per medicine (master data, 21-49 days) | Exclusions: Undefined (blank) when nothing was shipped in the last 30 days",
+   "gridPos": {
+    "x": 8,
+    "y": 16,
+    "w": 16,
+    "h": 11
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "locale"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Days of Cover"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Avg Daily Shipped"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Medicine"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 190
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Warehouse"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 100
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Status"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 130
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background",
+         "mode": "basic"
+        }
+       },
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "Stockout": {
+            "color": "dark-red",
+            "index": 0
+           },
+           "Critical": {
+            "color": "dark-orange",
+            "index": 1
+           }
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm"
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT warehouse_id AS \"Warehouse\", generic_name AS \"Medicine\", cold_chain_flag AS \"Cold Chain\", stock_packs AS \"Stock (Packs)\", avg_daily_shipped_packs AS \"Avg Daily Shipped\", days_of_cover AS \"Days of Cover\", safety_stock_days AS \"Safety Stock (Days)\", cover_status AS \"Status\" FROM bi.ier_stock_status WHERE cover_status IN ('Stockout','Critical') ORDER BY CASE cover_status WHEN 'Stockout' THEN 0 ELSE 1 END, avg_daily_shipped_packs DESC LIMIT 10"
+    }
+   ]
+  },
+  {
+   "id": 212,
+   "type": "table",
+   "title": "Overstock Hotspots: Top 10 Pairs by Stock Value (USD at Cost)",
+   "description": "",
+   "gridPos": {
+    "x": 0,
+    "y": 27,
+    "w": 14,
+    "h": 11
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "locale"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Stock Value (USD)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Days of Cover (cap 365)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Avg Daily Shipped"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Medicine"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 180
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Why Overstock"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 230
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm"
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT warehouse_id AS \"Warehouse\", generic_name AS \"Medicine\", stock_packs AS \"Stock (Packs)\", avg_daily_shipped_packs AS \"Avg Daily Shipped\", days_of_cover AS \"Days of Cover (cap 365)\", stock_value_cost_usd AS \"Stock Value (USD)\", CASE WHEN recent_demand_flag = 'N' THEN 'Dormant: no shipment in 30 days' ELSE 'Cover above 3x safety stock' END AS \"Why Overstock\" FROM bi.ier_stock_status WHERE cover_status = 'Overstock' ORDER BY stock_value_cost_usd DESC LIMIT 10"
+    }
+   ]
+  },
+  {
+   "id": 213,
+   "type": "table",
+   "title": "Replenishment Context: Last 10 Months of Production and Delivery",
+   "description": "Delivery lines delivered on time AND in full / all delivery lines x 100 | Grain: Percent; per dispatch month | Target: n/a | Exclusions: Replenishment context only",
+   "gridPos": {
+    "x": 14,
+    "y": 27,
+    "w": 10,
+    "h": 11
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "locale"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Yield (%)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "OTIF (%)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Transit (h)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm"
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT to_char(month, 'YYYY-MM') AS \"Month\", COALESCE(batches, 0) AS \"Batches\", COALESCE(released_packs, 0) AS \"Released Packs\", avg_yield_pct AS \"Yield (%)\", delivery_lines AS \"Delivery Lines\", otif_pct AS \"OTIF (%)\", avg_transit_hours AS \"Transit (h)\" FROM bi.ier_supply_monthly ORDER BY month DESC LIMIT 10"
+    }
+   ]
+  },
+  {
+   "id": 214,
+   "type": "table",
+   "title": "Warehouse Stock Scorecard (All Warehouses)",
+   "description": "",
+   "gridPos": {
+    "x": 0,
+    "y": 38,
+    "w": 24,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "locale"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Stockout (%)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Overstock (%)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Utilisation (%)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Warehouse"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 120
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Status"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 130
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background",
+         "mode": "basic"
+        }
+       },
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "▲ On target": {
+            "color": "dark-green",
+            "index": 0
+           },
+           "▼ Below target": {
+            "color": "dark-red",
+            "index": 1
+           },
+           "▲ Within limit": {
+            "color": "dark-green",
+            "index": 2
+           },
+           "▼ Above limit": {
+            "color": "dark-red",
+            "index": 3
+           }
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm"
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "WITH s AS (SELECT warehouse_id, COUNT(*) FILTER (WHERE cover_status <> 'Inactive') AS active, COUNT(*) FILTER (WHERE cover_status = 'Stockout') AS st, COUNT(*) FILTER (WHERE cover_status = 'Critical') AS cr, COUNT(*) FILTER (WHERE cover_status = 'Low') AS lo, COUNT(*) FILTER (WHERE cover_status = 'Healthy') AS he, COUNT(*) FILTER (WHERE cover_status = 'Overstock') AS ov FROM bi.ier_stock_status GROUP BY 1), u AS (SELECT * FROM bi.ier_utilisation_monthly WHERE month = (SELECT MAX(month) FROM bi.ier_utilisation_monthly)) SELECT s.warehouse_id AS \"Warehouse\", s.active AS \"Active Pairs\", s.st AS \"Stockout\", s.cr AS \"Critical\", s.lo AS \"Low\", s.he AS \"Healthy\", s.ov AS \"Overstock\", ROUND(100.0*s.st/NULLIF(s.active,0),1) AS \"Stockout (%)\", ROUND(100.0*s.ov/NULLIF(s.active,0),1) AS \"Overstock (%)\", u.utilisation_pct AS \"Utilisation (%)\", CASE WHEN 100.0*s.st/NULLIF(s.active,0) > 10.0 OR 100.0*s.ov/NULLIF(s.active,0) > 25.0 THEN '▼ Above limit' ELSE '▲ Within limit' END AS \"Status\" FROM s LEFT JOIN u ON u.warehouse_id = s.warehouse_id ORDER BY s.st DESC, s.warehouse_id"
+    }
+   ]
+  },
+  {
+   "id": 215,
+   "type": "text",
+   "title": "Data Governance & Metric Contracts",
+   "description": "",
+   "gridPos": {
+    "x": 0,
+    "y": 47,
+    "w": 24,
+    "h": 5
+   },
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {
+    "mode": "markdown",
+    "content": "**Governance & Data Lineage:** Records from 2026-01 onward are synthetic refresh batches made by our oversampling step (30 days of new warehouse snapshots per batch). Step changes after 2025-12 come from that generator, not from business performance. Targets and the 3x overstock multiple are assumptions.  \n**Metric Contracts (hover `(i)` on panels for details):** **Stockout share**: Stockout pairs / active pairs x 100. Stockout = zero stock on hand for a warehouse x medicine pair that shipped packs in the last 30 days | Grain: Percent; warehouse x medicine pair on the latest snapshot day | Target: <= 10% (assumed) | Exclusions: Inactive pairs (no stock and no demand) are not counted as active | **Overstock share**: Overstock pairs / active pairs x 100. Overstock = days of cover above 3 x the medicine's safety stock days, OR stock on hand with no shipment in the last 30 days (dormant stock) | Grain: Percent; warehouse x medicine pair on the latest snapshot day | Target: <= 25% (assumed) | Exclusions: Inactive pairs excluded; the 3x multiple is an assumption | **Days of cover**: Closing stock / (packs shipped in the last 30 days / 30). Shown capped at 365 days because shipping is lumpy | Grain: Days; warehouse x medicine pair x day | Target: Safety stock days per medicine (master data, 21-49 days) | Exclusions: Undefined (blank) when nothing was shipped in the last 30 days | **Stock status bands**: Stockout: cover 0 | Critical: < 0.5 x safety stock days | Low: < 1 x | Healthy: 1 to 3 x | Overstock: > 3 x or dormant | Inactive: no stock, no demand | Grain: Label per warehouse x medicine pair | Target: n/a | Exclusions: n/a | **Warehouse utilisation**: Total closing stock of all lots / warehouse total capacity x 100 | Grain: Percent; per warehouse | Target: <= 60% (assumed) | Exclusions: Capacity is fixed per warehouse in the source file | **OTIF**: Delivery lines delivered on time AND in full / all delivery lines x 100 | Grain: Percent; per dispatch month | Target: n/a | Exclusions: Replenishment context only | **Change vs previous refresh**: Value after the latest BI refresh minus value after the refresh before it | Grain: Same unit as the KPI | Target: n/a | Exclusions: First refresh has no previous value"
+   }
+  }
+ ],
+ "templating": {
+  "list": []
+ },
+ "annotations": {
+  "list": []
+ }
+}

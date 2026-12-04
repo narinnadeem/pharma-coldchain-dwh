@@ -7,7 +7,7 @@
  ],
  "timezone": "browser",
  "schemaVersion": 39,
- "version": 1,
+ "version": 5,
  "refresh": "10s",
  "time": {
   "from": "now-7d",
@@ -554,6 +554,102 @@
     "showHeader": true,
     "cellHeight": "sm"
    }
+  },
+  {
+   "id": 12,
+   "type": "barchart",
+   "title": "Rows loaded per dataset (SDI vs IER)",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 29,
+    "w": 12,
+    "h": 9
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT CASE WHEN source_file LIKE '02\\_%' OR source_file LIKE 'incremental\\_mfg\\_%' THEN 'IER 02 manufacturing' WHEN source_file LIKE '03\\_%' OR source_file LIKE 'incremental\\_ship\\_%' THEN 'IER 03 delivery' WHEN source_file LIKE '04\\_%' OR source_file LIKE 'incremental\\_wh\\_%' THEN 'IER 04 warehouse snapshot' WHEN source_file LIKE '05\\_%' OR source_file LIKE 'incremental\\_sales\\_%' THEN 'SDI 05 pharmacy sales' WHEN source_file LIKE '06\\_%' OR source_file LIKE 'incremental\\_hosp\\_%' THEN 'SDI 06 hospital demand' WHEN source_file LIKE '01\\_%' THEN 'SDI 01 master data' ELSE 'other' END AS dataset, SUM(rows_processed) AS rows_loaded FROM staging.pipeline_metrics_batch WHERE status = 'SUCCESS' GROUP BY 1 ORDER BY 2 DESC"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "options": {
+    "orientation": "horizontal",
+    "showValue": "always",
+    "legend": {
+     "showLegend": false
+    },
+    "tooltip": {
+     "mode": "single"
+    },
+    "barWidth": 0.7,
+    "groupWidth": 0.7,
+    "xTickLabelRotation": 0
+   },
+   "description": "All successful loads, grouped by source dataset. SDI = Phase 1 files, IER = Phase 2 files (02, 03, 04). [IER extension]"
+  },
+  {
+   "id": 13,
+   "type": "barchart",
+   "title": "Files loaded per dataset (SDI vs IER)",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 29,
+    "w": 12,
+    "h": 9
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT CASE WHEN source_file LIKE '02\\_%' OR source_file LIKE 'incremental\\_mfg\\_%' THEN 'IER 02 manufacturing' WHEN source_file LIKE '03\\_%' OR source_file LIKE 'incremental\\_ship\\_%' THEN 'IER 03 delivery' WHEN source_file LIKE '04\\_%' OR source_file LIKE 'incremental\\_wh\\_%' THEN 'IER 04 warehouse snapshot' WHEN source_file LIKE '05\\_%' OR source_file LIKE 'incremental\\_sales\\_%' THEN 'SDI 05 pharmacy sales' WHEN source_file LIKE '06\\_%' OR source_file LIKE 'incremental\\_hosp\\_%' THEN 'SDI 06 hospital demand' WHEN source_file LIKE '01\\_%' THEN 'SDI 01 master data' ELSE 'other' END AS dataset, COUNT(*) AS files FROM staging.pipeline_metrics_batch WHERE status = 'SUCCESS' GROUP BY 1 ORDER BY 2 DESC"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "options": {
+    "orientation": "horizontal",
+    "showValue": "always",
+    "legend": {
+     "showLegend": false
+    },
+    "tooltip": {
+     "mode": "single"
+    },
+    "barWidth": 0.7,
+    "groupWidth": 0.7,
+    "xTickLabelRotation": 0
+   },
+   "description": "Number of file loads per dataset. Every DAG run adds new IER batch files. [IER extension]"
   }
  ],
  "templating": {

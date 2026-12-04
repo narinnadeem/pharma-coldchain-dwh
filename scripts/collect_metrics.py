@@ -20,9 +20,16 @@ DB_CONFIG = {
     "password": "dwh123",
 }
 
-STAGING_TABLES = ["stg_master_data", "stg_pharmacy_sales", "stg_hospital_demand", "stg_rejected_records"]
-STAGING_DATES = [("stg_pharmacy_sales", "salesdate"), ("stg_hospital_demand", "demandmonth")]
-MART_FACTS = ["Fact_Sales", "Fact_HospitalDemand"]
+STAGING_TABLES = ["stg_master_data", "stg_pharmacy_sales", "stg_hospital_demand", "stg_rejected_records",
+                  "stg_manufacturing", "stg_delivery", "stg_warehouse_snapshot"]          # last 3 = Phase 2 (IER)
+STAGING_DATES = [("stg_pharmacy_sales", "salesdate"), ("stg_hospital_demand", "demandmonth"),
+                 ("stg_manufacturing", "orderdate"), ("stg_delivery", "dispatchdate"), ("stg_warehouse_snapshot", "snapshotdate")]
+# fact table -> (date key column, date dimension). Phase 1 uses Dim_Date, Phase 2 uses the full Dim_Calendar.
+MART_FACTS = {"Fact_Sales": ("DateKey", "Dim_Date"), "Fact_HospitalDemand": ("DateKey", "Dim_Date"),
+              "Fact_InventorySnapshot": ("SnapshotDateKey", "Dim_Calendar"),
+              "Fact_ManufacturingBatch": ("OrderDateKey", "Dim_Calendar"),
+              "Fact_DeliveryLine": ("DispatchDateKey", "Dim_Calendar")}
+PARQUET_ROOT = os.path.join(BASE_DIR, "data", "parquet")
 
 DDL = """
 CREATE TABLE IF NOT EXISTS staging.metrics_storage (
@@ -81,12 +88,12 @@ def collect_all():
                 "WHERE table_schema = 'main' AND table_type = 'BASE TABLE'").fetchall()]
             for t in tables:
                 storage_rows.append((snap, "mart", t, con.execute(f'SELECT COUNT(*) FROM "{t}"').fetchone()[0]))
-            for fact in MART_FACTS:
-                if fact in tables:
+            for fact, (key_col, date_dim) in MART_FACTS.items():
+                if fact in tables and date_dim in tables:
                     mn, mx, ym = con.execute(
                         f"SELECT MIN(d.FullDate), MAX(d.FullDate), COUNT(DISTINCT d.Year * 100 + d.Month) "
-                        f"FROM {fact} f JOIN Dim_Date d ON f.DateKey = d.DateKey").fetchone()
-                    coverage_rows.append((snap, "mart", fact, "Dim_Date.FullDate", mn, mx,
+                        f"FROM {fact} f JOIN {date_dim} d ON f.{key_col} = d.DateKey").fetchone()
+                    coverage_rows.append((snap, "mart", fact, f"{date_dim}.FullDate", mn, mx,
                                           (mx - mn).days if mn and mx else None, ym))
             if "Query_Execution_Log" in tables:
                 query_rows = con.execute(
@@ -103,6 +110,9 @@ def collect_all():
     footprint = [(snap, "postgres_staging_db", round(pg_mb, 2))]
     if duck_mb is not None:
         footprint.append((snap, "duckdb_mart_file", round(duck_mb, 2)))
+    if os.path.isdir(PARQUET_ROOT):          # Phase 2: partitioned Parquet copy of the snapshot fact
+        pq_bytes = sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(PARQUET_ROOT) for f in fs)
+        footprint.append((snap, "parquet_partitions", round(pq_bytes / 1048576, 2)))
 
     # ---- write ----
     cur.executemany("INSERT INTO staging.metrics_storage VALUES (%s,%s,%s,%s)", storage_rows)
