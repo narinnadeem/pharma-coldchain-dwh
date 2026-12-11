@@ -7,8 +7,8 @@
  ],
  "timezone": "browser",
  "schemaVersion": 39,
- "version": 5,
- "refresh": "10s",
+ "version": 6,
+ "refresh": "30s",
  "time": {
   "from": "now-7d",
   "to": "now"
@@ -644,6 +644,148 @@
     }
    },
    "description": "Staging and mart row counts of the daily warehouse snapshots must grow together. Lines appear after two or more refreshes. [IER extension]"
+  },
+  {
+   "id": 25,
+   "type": "stat",
+   "title": "IoT readings in staging (latest snapshot)",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 40,
+    "w": 6,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT row_count FROM staging.metrics_storage WHERE layer = 'staging' AND table_name = 'stg_iot_readings' ORDER BY snapshot_ts DESC LIMIT 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "green"
+     },
+     "decimals": 1
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "auto",
+    "orientation": "auto"
+   },
+   "description": "Rows in staging.stg_iot_readings after the latest refresh (Phase 3). [EET extension]"
+  },
+  {
+   "id": 26,
+   "type": "table",
+   "title": "EET mart tables: rows (latest snapshot)",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "gridPos": {
+    "x": 6,
+    "y": 40,
+    "w": 9,
+    "h": 11
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT table_name, row_count FROM staging.metrics_storage WHERE layer = 'mart' AND table_name IN ('Fact_SensorReading','Fact_ThermalExposureHourly','Fact_ShipmentTrace','Fact_LotTrace','Dim_Device','Dim_SensorZone','Dim_Vehicle','Dim_Carrier','Dim_TimeOfDay','Dim_AlertProfile') AND snapshot_ts = (SELECT MAX(snapshot_ts) FROM staging.metrics_storage) ORDER BY row_count DESC"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm"
+   },
+   "description": "Star schema of Phase 3: 4 fact tables (reading, hourly exposure, shipment trace, lot trace) and 6 dimensions. [EET extension]"
+  },
+  {
+   "id": 27,
+   "type": "timeseries",
+   "title": "IoT reading growth per refresh (staging vs mart)",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "gridPos": {
+    "x": 15,
+    "y": 40,
+    "w": 9,
+    "h": 11
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "SELECT snapshot_ts AS time, layer || ': ' || table_name AS metric, row_count AS value FROM staging.metrics_storage WHERE table_name IN ('stg_iot_readings','Fact_SensorReading') AND $__timeFilter(snapshot_ts) ORDER BY 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 2,
+      "showPoints": "always",
+      "pointSize": 8,
+      "fillOpacity": 10
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi"
+    }
+   },
+   "description": "Staging and mart row counts of the sensor readings must grow together. Lines appear after two or more refreshes. [EET extension]"
   }
  ],
  "templating": {

@@ -1,0 +1,1206 @@
+{
+ "uid": "bi-transit",
+ "title": "BI 8 - Transit and Carrier Performance",
+ "description": "Logistics view: OTIF, freight cost and cargo safety per carrier",
+ "tags": [
+  "pharma",
+  "bi",
+  "eet"
+ ],
+ "timezone": "browser",
+ "schemaVersion": 39,
+ "version": 1,
+ "refresh": "30s",
+ "time": {
+  "from": "2022-12-15T00:00:00.000Z",
+  "to": "2027-01-31T00:00:00.000Z"
+ },
+ "editable": true,
+ "graphTooltip": 1,
+ "panels": [
+  {
+   "id": 316,
+   "type": "text",
+   "title": "Purpose & Decision",
+   "description": "",
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 9,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {
+    "mode": "markdown",
+    "content": "**Q:** Which carriers deliver on time and in full, at what freight cost, and how safe is the cargo while it travels?  \n**Action:** Move volume to carriers above the OTIF target, open a damage review with carriers whose shipments carry shock alerts, and keep cold chain shipments on carriers with a clean record."
+   }
+  },
+  {
+   "id": 317,
+   "type": "stat",
+   "title": "Key Takeaway (Auto-Updated on Refresh)",
+   "description": "",
+   "gridPos": {
+    "x": 9,
+    "y": 0,
+    "w": 9,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#1E3A8A"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "orientation": "auto",
+    "text": {
+     "valueSize": 14
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT 'OTIF is ' || ROUND(k.otif_pct::numeric, 1) || '% (' || CASE WHEN k.otif_pct >= 90.0 THEN 'on target' ELSE 'below the 90% target' END || '); best carrier ' || (SELECT carrier_name || ' ' || ROUND(otif_pct::numeric, 1) || '%' FROM bi.eet_carrier ORDER BY otif_pct DESC, carrier_name LIMIT 1) || ', weakest ' || (SELECT carrier_name || ' ' || ROUND(otif_pct::numeric, 1) || '%' FROM bi.eet_carrier ORDER BY otif_pct, carrier_name LIMIT 1) || '. ' || ROUND(k.shock_shipments_pct::numeric, 1) || '% of logged shipments had a shock alert (' || CASE WHEN k.shock_shipments_pct <= 10.0 THEN 'within' ELSE 'above' END || ' the 10% limit). Temperature breach readings in transit: ' || COALESCE((SELECT SUM(temp_breach_readings) FROM bi.eet_transit_by_cold), 0) || '.' AS takeaway FROM (SELECT * FROM bi.eet_refresh_history ORDER BY refresh_no DESC LIMIT 1) k"
+    }
+   ]
+  },
+  {
+   "id": 318,
+   "type": "stat",
+   "title": "Pipeline Refresh Status",
+   "description": "",
+   "gridPos": {
+    "x": 18,
+    "y": 0,
+    "w": 6,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#0F766E"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "orientation": "auto",
+    "text": {
+     "valueSize": 14
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT 'Refresh #' || refresh_no || ' | ' || to_char(refreshed_at, 'YYYY-MM-DD HH24:MI') || ' UTC | Data to ' || to_char(data_to, 'YYYY-MM-DD') AS refreshed FROM bi.eet_refresh_history ORDER BY refresh_no DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 319,
+   "type": "stat",
+   "title": "OTIF, All Shipments (Target >= 90%)",
+   "description": "Shipments delivered on time AND in full (all of their delivery lines) / all shipments x 100 | Grain: Percent; shipment | Target: >= 90% (assumed) | Exclusions: A shipment with several lines counts once; it is OTIF only if every line is OTIF",
+   "gridPos": {
+    "x": 0,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "decimals": 1,
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#B91C1C",
+        "value": null
+       },
+       {
+        "color": "#15803D",
+        "value": 90.0
+       }
+      ]
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "vs Prev Refresh"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#1E293B"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "orientation": "horizontal",
+    "justifyMode": "center",
+    "text": {
+     "valueSize": 28,
+     "titleSize": 12
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT otif_pct AS \"Now\", otif_pct - LAG(otif_pct) OVER (ORDER BY refresh_no) AS \"vs Prev Refresh\" FROM bi.eet_refresh_history ORDER BY refresh_no DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 320,
+   "type": "stat",
+   "title": "Shipments With a Shock Alert (Limit <= 10%)",
+   "description": "Shipments with at least one reading above 2.5 g (ThresholdBreachFlag = Y, no temperature breach) / shipments that have a logger x 100 | Grain: Percent; shipment with a GPS logger (one reading every 30 minutes) | Target: <= 10% (assumed) | Exclusions: Shipments without a logger are not in the denominator",
+   "gridPos": {
+    "x": 6,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "decimals": 1,
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#15803D",
+        "value": null
+       },
+       {
+        "color": "#B91C1C",
+        "value": 10.01
+       }
+      ]
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "vs Prev Refresh"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#1E293B"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "orientation": "horizontal",
+    "justifyMode": "center",
+    "text": {
+     "valueSize": 28,
+     "titleSize": 12
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT shock_shipments_pct AS \"Now\", shock_shipments_pct - LAG(shock_shipments_pct) OVER (ORDER BY refresh_no) AS \"vs Prev Refresh\" FROM bi.eet_refresh_history ORDER BY refresh_no DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 321,
+   "type": "stat",
+   "title": "Logger Coverage (Target >= 95%)",
+   "description": "Shipments with transit readings / shipments dispatched on or before the latest sensor reading date x 100 | Grain: Percent; shipment | Target: >= 95% (assumed) | Exclusions: Shipments dispatched after the latest sensor reading are not yet expected to have a logger (our generator adds sensors batch by batch)",
+   "gridPos": {
+    "x": 12,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "decimals": 1,
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#B91C1C",
+        "value": null
+       },
+       {
+        "color": "#15803D",
+        "value": 95.0
+       }
+      ]
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "vs Prev Refresh"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#1E293B"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "orientation": "horizontal",
+    "justifyMode": "center",
+    "text": {
+     "valueSize": 28,
+     "titleSize": 12
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT logger_coverage_pct AS \"Now\", logger_coverage_pct - LAG(logger_coverage_pct) OVER (ORDER BY refresh_no) AS \"vs Prev Refresh\" FROM bi.eet_refresh_history ORDER BY refresh_no DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 322,
+   "type": "stat",
+   "title": "Shock Alert Readings (Count)",
+   "description": "Shipments with at least one reading above 2.5 g (ThresholdBreachFlag = Y, no temperature breach) / shipments that have a logger x 100 | Grain: Percent; shipment with a GPS logger (one reading every 30 minutes) | Target: <= 10% (assumed) | Exclusions: Shipments without a logger are not in the denominator",
+   "gridPos": {
+    "x": 18,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "decimals": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#B45309"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "vs Prev Refresh"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#1E293B"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "orientation": "horizontal",
+    "justifyMode": "center",
+    "text": {
+     "valueSize": 28,
+     "titleSize": 12
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT shock_alerts AS \"Now\", shock_alerts - LAG(shock_alerts) OVER (ORDER BY refresh_no) AS \"vs Prev Refresh\" FROM bi.eet_refresh_history ORDER BY refresh_no DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 323,
+   "type": "barchart",
+   "title": "OTIF by Carrier (%, Zero-Baseline, Target >= 90%)",
+   "description": "Shipments delivered on time AND in full (all of their delivery lines) / all shipments x 100 | Grain: Percent; shipment | Target: >= 90% (assumed) | Exclusions: A shipment with several lines counts once; it is OTIF only if every line is OTIF | The scale runs to 110% only to leave room for the value label.",
+   "gridPos": {
+    "x": 0,
+    "y": 7,
+    "w": 8,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "min": 0,
+     "color": {
+      "mode": "thresholds"
+     },
+     "custom": {
+      "fillOpacity": 88,
+      "gradientMode": "none"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#B91C1C",
+        "value": null
+       },
+       {
+        "color": "#15803D",
+        "value": 90.0
+       }
+      ]
+     },
+     "max": 110,
+     "decimals": 1
+    },
+    "overrides": []
+   },
+   "options": {
+    "orientation": "vertical",
+    "showValue": "always",
+    "stacking": "none",
+    "legend": {
+     "showLegend": false,
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "single"
+    },
+    "barWidth": 0.65,
+    "groupWidth": 0.7,
+    "xTickLabelRotation": 0
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT split_part(carrier_name, ' ', 1) AS \"Carrier\", otif_pct AS \"OTIF (%)\" FROM bi.eet_carrier ORDER BY carrier_id"
+    }
+   ]
+  },
+  {
+   "id": 324,
+   "type": "barchart",
+   "title": "Freight Cost per Pack by Carrier (USD)",
+   "description": "Freight cost of the shipments / packs shipped | Grain: USD per pack; carrier | Target: n/a | Exclusions: Cost is split by the carrier of the shipment",
+   "gridPos": {
+    "x": 8,
+    "y": 7,
+    "w": 8,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currencyUSD",
+     "min": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#2563EB"
+     },
+     "custom": {
+      "fillOpacity": 88,
+      "gradientMode": "none"
+     },
+     "decimals": 3
+    },
+    "overrides": []
+   },
+   "options": {
+    "orientation": "vertical",
+    "showValue": "always",
+    "stacking": "none",
+    "legend": {
+     "showLegend": false,
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "single"
+    },
+    "barWidth": 0.65,
+    "groupWidth": 0.7,
+    "xTickLabelRotation": 0
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT split_part(carrier_name, ' ', 1) AS \"Carrier\", freight_per_pack_usd AS \"USD per Pack\" FROM bi.eet_carrier ORDER BY carrier_id"
+    }
+   ]
+  },
+  {
+   "id": 325,
+   "type": "barchart",
+   "title": "Logged Shipments With a Shock Alert by Carrier (%, Limit <= 10%)",
+   "description": "Shipments with at least one reading above 2.5 g (ThresholdBreachFlag = Y, no temperature breach) / shipments that have a logger x 100 | Grain: Percent; shipment with a GPS logger (one reading every 30 minutes) | Target: <= 10% (assumed) | Exclusions: Shipments without a logger are not in the denominator",
+   "gridPos": {
+    "x": 16,
+    "y": 7,
+    "w": 8,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "min": 0,
+     "color": {
+      "mode": "thresholds"
+     },
+     "custom": {
+      "fillOpacity": 88,
+      "gradientMode": "none"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#15803D",
+        "value": null
+       },
+       {
+        "color": "#B91C1C",
+        "value": 10.01
+       }
+      ]
+     },
+     "decimals": 1
+    },
+    "overrides": []
+   },
+   "options": {
+    "orientation": "vertical",
+    "showValue": "always",
+    "stacking": "none",
+    "legend": {
+     "showLegend": false,
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "single"
+    },
+    "barWidth": 0.65,
+    "groupWidth": 0.7,
+    "xTickLabelRotation": 0
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT split_part(carrier_name, ' ', 1) AS \"Carrier\", shock_shipments_pct AS \"With Shock Alert (%)\" FROM bi.eet_carrier ORDER BY carrier_id"
+    }
+   ]
+  },
+  {
+   "id": 326,
+   "type": "timeseries",
+   "title": "Monthly OTIF by Dispatch Month vs Target (90%)",
+   "description": "Dispatch months with fewer than 15 shipments are hidden (too few shipments for a stable percentage).",
+   "gridPos": {
+    "x": 0,
+    "y": 16,
+    "w": 14,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "custom": {
+      "drawStyle": "line",
+      "lineInterpolation": "smooth",
+      "lineWidth": 2.5,
+      "showPoints": "always",
+      "pointSize": 6,
+      "fillOpacity": 16,
+      "gradientMode": "opacity",
+      "axisLabel": "% shipments OTIF"
+     },
+     "min": 0,
+     "max": 100
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "OTIF (%)"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#2563EB"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Target (90%)"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#15803D"
+        }
+       },
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "dash",
+         "dash": [
+          8,
+          6
+         ]
+        }
+       },
+       {
+        "id": "custom.fillOpacity",
+        "value": 0
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi"
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "SELECT month::timestamp AS time, otif_pct AS \"OTIF (%)\" FROM bi.eet_transit_monthly WHERE shipments >= 15 ORDER BY 1"
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "SELECT month::timestamp AS time, 90.0 AS \"Target (90%)\" FROM bi.eet_transit_monthly WHERE shipments >= 15 ORDER BY 1"
+    }
+   ]
+  },
+  {
+   "id": 327,
+   "type": "table",
+   "title": "Transit Safety: Cold Chain vs Ambient Shipments",
+   "description": "Temperature breach readings count GPS logger readings outside the limits that travel with each shipment.",
+   "gridPos": {
+    "x": 14,
+    "y": 16,
+    "w": 10,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "locale"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Lowest Temp (C)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Highest Temp (C)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Shipment Type"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 150
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm"
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT CASE WHEN cold_chain_flag = 'Y' THEN 'Cold chain (2-8 C)' ELSE 'Ambient (15-25 C)' END AS \"Shipment Type\", shipments AS \"Shipments\", shipments_logged AS \"With Logger\", temp_breach_readings AS \"Temperature Breach Readings\", shipments_with_shock AS \"With Shock Alert\", min_temp_c AS \"Lowest Temp (C)\", max_temp_c AS \"Highest Temp (C)\" FROM bi.eet_transit_by_cold ORDER BY cold_chain_flag DESC"
+    }
+   ]
+  },
+  {
+   "id": 328,
+   "type": "table",
+   "title": "Carrier Scorecard",
+   "description": "",
+   "gridPos": {
+    "x": 0,
+    "y": 25,
+    "w": 24,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "locale"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "OTIF (%)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Shock Alert (%)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Freight per Pack (USD)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       },
+       {
+        "id": "decimals",
+        "value": 3
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Avg Transit (h)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Carrier"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 230
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Status"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 130
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background",
+         "mode": "basic"
+        }
+       },
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "▲ On target": {
+            "color": "dark-green",
+            "index": 0
+           },
+           "▼ Below target": {
+            "color": "dark-red",
+            "index": 1
+           },
+           "▲ Within limit": {
+            "color": "dark-green",
+            "index": 2
+           },
+           "▼ Above limit": {
+            "color": "dark-red",
+            "index": 3
+           }
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm"
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT carrier_name AS \"Carrier\", shipments AS \"Shipments\", otif_pct AS \"OTIF (%)\", freight_per_pack_usd AS \"Freight per Pack (USD)\", shipments_logged AS \"With Logger\", shipments_with_shock AS \"With Shock Alert\", shock_shipments_pct AS \"Shock Alert (%)\", avg_transit_hours AS \"Avg Transit (h)\", CASE WHEN otif_pct >= 90.0 AND COALESCE(shock_shipments_pct, 0) <= 10.0 THEN '▲ On target' ELSE '▼ Below target' END AS \"Status\" FROM bi.eet_carrier ORDER BY otif_pct DESC, carrier_id"
+    }
+   ]
+  },
+  {
+   "id": 329,
+   "type": "table",
+   "title": "Top 10 Shipments by Shock (g): Which Cargo to Inspect First",
+   "description": "",
+   "gridPos": {
+    "x": 0,
+    "y": 34,
+    "w": 24,
+    "h": 11
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "locale"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Max Shock (g)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Logger Hours"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Shipment"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 170
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Carrier"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 230
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm"
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT shipment_id AS \"Shipment\", carrier_name AS \"Carrier\", plant_id AS \"Plant\", to_char(dispatch_date, 'YYYY-MM-DD') AS \"Dispatched\", to_char(delivery_date, 'YYYY-MM-DD') AS \"Delivered\", cold_chain_flag AS \"Cold Chain\", max_shock_g AS \"Max Shock (g)\", shock_alerts AS \"Shock Readings\", door_open_readings AS \"Door Open Readings\", logger_hours AS \"Logger Hours\", otif_flag AS \"OTIF\" FROM bi.eet_shipment_alerts ORDER BY max_shock_g DESC, shock_alerts DESC, shipment_id LIMIT 10"
+    }
+   ]
+  },
+  {
+   "id": 330,
+   "type": "text",
+   "title": "Data Governance & Metric Contracts",
+   "description": "",
+   "gridPos": {
+    "x": 0,
+    "y": 45,
+    "w": 24,
+    "h": 5
+   },
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {
+    "mode": "markdown",
+    "content": "**Governance & Data Lineage:** Sensor readings from 2026-01 onward are synthetic refresh batches made by our oversampling step (30 days of new zone readings per batch, plus a logger for every shipment dispatched in that period). Step changes after 2025-12 come from that generator, not from business performance. In the real data no shipment ever left its temperature limits: the only transit alerts are shocks. Targets are assumptions.  \n**Metric Contracts (hover `(i)` on panels for details):** **OTIF**: Shipments delivered on time AND in full (all of their delivery lines) / all shipments x 100 | Grain: Percent; shipment | Target: >= 90% (assumed) | Exclusions: A shipment with several lines counts once; it is OTIF only if every line is OTIF | **Freight cost per pack**: Freight cost of the shipments / packs shipped | Grain: USD per pack; carrier | Target: n/a | Exclusions: Cost is split by the carrier of the shipment | **Shipments with shock alert**: Shipments with at least one reading above 2.5 g (ThresholdBreachFlag = Y, no temperature breach) / shipments that have a logger x 100 | Grain: Percent; shipment with a GPS logger (one reading every 30 minutes) | Target: <= 10% (assumed) | Exclusions: Shipments without a logger are not in the denominator | **Logger coverage**: Shipments with transit readings / shipments dispatched on or before the latest sensor reading date x 100 | Grain: Percent; shipment | Target: >= 95% (assumed) | Exclusions: Shipments dispatched after the latest sensor reading are not yet expected to have a logger (our generator adds sensors batch by batch) | **Change vs previous refresh**: Value after the latest BI refresh minus value after the refresh before it | Grain: Same unit as the KPI | Target: n/a | Exclusions: First refresh has no previous value"
+   }
+  }
+ ],
+ "templating": {
+  "list": []
+ },
+ "annotations": {
+  "list": []
+ }
+}

@@ -21,14 +21,21 @@ DB_CONFIG = {
 }
 
 STAGING_TABLES = ["stg_master_data", "stg_pharmacy_sales", "stg_hospital_demand", "stg_rejected_records",
-                  "stg_manufacturing", "stg_delivery", "stg_warehouse_snapshot"]          # last 3 = Phase 2 (IER)
+                  "stg_manufacturing", "stg_delivery", "stg_warehouse_snapshot",           # Phase 2 (IER)
+                  "stg_iot_readings"]                                                       # Phase 3 (EET)
 STAGING_DATES = [("stg_pharmacy_sales", "salesdate"), ("stg_hospital_demand", "demandmonth"),
-                 ("stg_manufacturing", "orderdate"), ("stg_delivery", "dispatchdate"), ("stg_warehouse_snapshot", "snapshotdate")]
+                 ("stg_manufacturing", "orderdate"), ("stg_delivery", "dispatchdate"), ("stg_warehouse_snapshot", "snapshotdate"),
+                 ("stg_iot_readings", "eventtimestamputc")]
 # fact table -> (date key column, date dimension). Phase 1 uses Dim_Date, Phase 2 uses the full Dim_Calendar.
 MART_FACTS = {"Fact_Sales": ("DateKey", "Dim_Date"), "Fact_HospitalDemand": ("DateKey", "Dim_Date"),
               "Fact_InventorySnapshot": ("SnapshotDateKey", "Dim_Calendar"),
               "Fact_ManufacturingBatch": ("OrderDateKey", "Dim_Calendar"),
-              "Fact_DeliveryLine": ("DispatchDateKey", "Dim_Calendar")}
+              "Fact_DeliveryLine": ("DispatchDateKey", "Dim_Calendar"),
+              # Phase 3 (EET)
+              "Fact_SensorReading": ("EventDateKey", "Dim_Calendar"),
+              "Fact_ThermalExposureHourly": ("EventDateKey", "Dim_Calendar"),
+              "Fact_ShipmentTrace": ("DispatchDateKey", "Dim_Calendar"),
+              "Fact_LotTrace": ("FirstSnapshotDateKey", "Dim_Calendar")}
 PARQUET_ROOT = os.path.join(BASE_DIR, "data", "parquet")
 
 DDL = """

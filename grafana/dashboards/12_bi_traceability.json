@@ -1,0 +1,1010 @@
+{
+ "uid": "bi-traceability",
+ "title": "BI 9 - End-to-End Lot Traceability",
+ "description": "Quality view: lots traced from plant and carrier to storage zone and alerts",
+ "tags": [
+  "pharma",
+  "bi",
+  "eet"
+ ],
+ "timezone": "browser",
+ "schemaVersion": 39,
+ "version": 1,
+ "refresh": "30s",
+ "time": {
+  "from": "2022-12-15T00:00:00.000Z",
+  "to": "2026-12-31T00:00:00.000Z"
+ },
+ "editable": true,
+ "graphTooltip": 1,
+ "panels": [
+  {
+   "id": 331,
+   "type": "text",
+   "title": "Purpose & Decision",
+   "description": "",
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 9,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {
+    "mode": "markdown",
+    "content": "**Q:** If a lot is recalled or an alert hits, can we trace where it came from, how it travelled and how it was stored, and which lots are touched?  \n**Action:** Put lots with a storage excursion or a transit shock on quality hold, follow them through batch and plant to the carrier, and close the sensor gaps in zones that have no sensor of their own."
+   }
+  },
+  {
+   "id": 332,
+   "type": "stat",
+   "title": "Key Takeaway (Auto-Updated on Refresh)",
+   "description": "",
+   "gridPos": {
+    "x": 9,
+    "y": 0,
+    "w": 9,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#1E3A8A"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "orientation": "auto",
+    "text": {
+     "valueSize": 14
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT (SELECT lots FROM bi.eet_trace_funnel WHERE stage_order = 6) || ' of ' || (SELECT lots FROM bi.eet_trace_funnel WHERE stage_order = 1) || ' lots dispatched so far have the full chain (shipment, batch, plant, transit logger) = ' || ROUND(k.trace_complete_pct::numeric, 1) || '% (' || CASE WHEN k.trace_complete_pct >= 95.0 THEN 'on target' ELSE 'below the 95% target' END || '). ' || ROUND(k.lots_any_alert_pct::numeric, 1) || '% of all lots had a CONFIRMED alert (a breach in their own zone or a shock on the way in). Only ' || ROUND(k.direct_link_pct::numeric, 1) || '% of lots sit in a zone with its own sensor (' || CASE WHEN k.direct_link_pct >= 80.0 THEN 'on target' ELSE 'target is 80%' END || '); for the other lots ' || k.lots_possible_excursion || ' show a POSSIBLE exposure, which is only an estimate.' AS takeaway FROM (SELECT * FROM bi.eet_refresh_history ORDER BY refresh_no DESC LIMIT 1) k"
+    }
+   ]
+  },
+  {
+   "id": 333,
+   "type": "stat",
+   "title": "Pipeline Refresh Status",
+   "description": "",
+   "gridPos": {
+    "x": 18,
+    "y": 0,
+    "w": 6,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#0F766E"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "orientation": "auto",
+    "text": {
+     "valueSize": 14
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT 'Refresh #' || refresh_no || ' | ' || to_char(refreshed_at, 'YYYY-MM-DD HH24:MI') || ' UTC | Data to ' || to_char(data_to, 'YYYY-MM-DD') AS refreshed FROM bi.eet_refresh_history ORDER BY refresh_no DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 334,
+   "type": "stat",
+   "title": "Trace Completeness (Target >= 95%)",
+   "description": "Lots whose inbound shipment, production batch, plant AND transit logger readings are all found / lots dispatched on or before the latest sensor reading date x 100 | Grain: Percent; warehouse lot | Target: >= 95% (assumed) | Exclusions: Same date rule as logger coverage",
+   "gridPos": {
+    "x": 0,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "decimals": 1,
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#B91C1C",
+        "value": null
+       },
+       {
+        "color": "#15803D",
+        "value": 95.0
+       }
+      ]
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "vs Prev Refresh"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#1E293B"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "orientation": "horizontal",
+    "justifyMode": "center",
+    "text": {
+     "valueSize": 28,
+     "titleSize": 12
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT trace_complete_pct AS \"Now\", trace_complete_pct - LAG(trace_complete_pct) OVER (ORDER BY refresh_no) AS \"vs Prev Refresh\" FROM bi.eet_refresh_history ORDER BY refresh_no DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 335,
+   "type": "stat",
+   "title": "Lots With a Confirmed Alert (% of Lots)",
+   "description": "Lots with a storage temperature breach measured by the sensor of their OWN zone (Direct link) OR a shock alert on the inbound shipment / all lots x 100 | Grain: Percent; warehouse lot | Target: n/a | Exclusions: Lots without an own-zone sensor are not counted here (see Possible exposure)",
+   "gridPos": {
+    "x": 6,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "decimals": 1,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#B45309"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "vs Prev Refresh"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#1E293B"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "orientation": "horizontal",
+    "justifyMode": "center",
+    "text": {
+     "valueSize": 28,
+     "titleSize": 12
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT lots_any_alert_pct AS \"Now\", lots_any_alert_pct - LAG(lots_any_alert_pct) OVER (ORDER BY refresh_no) AS \"vs Prev Refresh\" FROM bi.eet_refresh_history ORDER BY refresh_no DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 336,
+   "type": "stat",
+   "title": "Lots With Own-Zone Sensor (Target >= 80%)",
+   "description": "Direct = the lot's own storage zone has a sensor. Proxy = no sensor in that zone, so we use the sensors of the same warehouse and the same temperature band (2-8 C or 15-25 C) | Grain: Label per lot | Target: Direct share >= 80% (assumed) | Exclusions: A Proxy reading is an estimate of the lot's exposure, not a measurement. Only Direct lots count as a confirmed storage excursion",
+   "gridPos": {
+    "x": 12,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "decimals": 1,
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#B91C1C",
+        "value": null
+       },
+       {
+        "color": "#15803D",
+        "value": 80.0
+       }
+      ]
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "vs Prev Refresh"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#1E293B"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "orientation": "horizontal",
+    "justifyMode": "center",
+    "text": {
+     "valueSize": 28,
+     "titleSize": 12
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT direct_link_pct AS \"Now\", direct_link_pct - LAG(direct_link_pct) OVER (ORDER BY refresh_no) AS \"vs Prev Refresh\" FROM bi.eet_refresh_history ORDER BY refresh_no DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 337,
+   "type": "stat",
+   "title": "Average Sensor Coverage of Storage Days (%)",
+   "description": "Days of the lot's stay in the warehouse that have at least one sensor reading (own zone or proxy) / days in storage x 100 | Grain: Percent; lot | Target: n/a | Exclusions: Days after the last sensor reading count as not covered",
+   "gridPos": {
+    "x": 18,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "decimals": 1,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#1E40AF"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "vs Prev Refresh"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#1E293B"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "orientation": "horizontal",
+    "justifyMode": "center",
+    "text": {
+     "valueSize": 28,
+     "titleSize": 12
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT avg_sensor_coverage_pct AS \"Now\", avg_sensor_coverage_pct - LAG(avg_sensor_coverage_pct) OVER (ORDER BY refresh_no) AS \"vs Prev Refresh\" FROM bi.eet_refresh_history ORDER BY refresh_no DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 338,
+   "type": "barchart",
+   "title": "Trace Chain: Lots at Each Stage (Only Lots Dispatched up to the Latest Sensor Reading; Tables Show All Lots)",
+   "description": "Lots whose inbound shipment, production batch, plant AND transit logger readings are all found / lots dispatched on or before the latest sensor reading date x 100 | Grain: Percent; warehouse lot | Target: >= 95% (assumed) | Exclusions: Same date rule as logger coverage",
+   "gridPos": {
+    "x": 0,
+    "y": 7,
+    "w": 14,
+    "h": 10
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "min": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#0F766E"
+     },
+     "custom": {
+      "fillOpacity": 88,
+      "gradientMode": "none"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "orientation": "vertical",
+    "showValue": "always",
+    "stacking": "none",
+    "legend": {
+     "showLegend": false,
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "single"
+    },
+    "barWidth": 0.65,
+    "groupWidth": 0.7,
+    "xTickLabelRotation": 0
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT stage AS \"Stage\", lots AS \"Lots\" FROM bi.eet_trace_funnel ORDER BY stage_order"
+    }
+   ]
+  },
+  {
+   "id": 339,
+   "type": "table",
+   "title": "Sensor Link Quality: Own-Zone Sensor (Direct) vs Estimate (Proxy)",
+   "description": "Direct = the lot's own storage zone has a sensor. Proxy = no sensor in that zone, so we use the sensors of the same warehouse and the same temperature band (2-8 C or 15-25 C) | Grain: Label per lot | Target: Direct share >= 80% (assumed) | Exclusions: A Proxy reading is an estimate of the lot's exposure, not a measurement. Only Direct lots count as a confirmed storage excursion",
+   "gridPos": {
+    "x": 14,
+    "y": 7,
+    "w": 10,
+    "h": 10
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "locale"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Avg Coverage (%)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Lots With Breach (%)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Link"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 90
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm"
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT sensor_link_type AS \"Link\", lots AS \"Lots\", avg_coverage_pct AS \"Avg Coverage (%)\", lots_storage_excursion AS \"Lots With Breach\", excursion_pct AS \"Lots With Breach (%)\" FROM bi.eet_lot_link_quality ORDER BY sensor_link_type"
+    }
+   ]
+  },
+  {
+   "id": 340,
+   "type": "barchart",
+   "title": "Lots With an Alert by Warehouse (Confirmed Storage, Possible Storage, Transit Shock)",
+   "description": "Confirmed = breach measured by the sensor of the lot's own zone. Possible = lot has no own-zone sensor; a sensor of the same warehouse and band had a breach during its stay (estimate only). A lot can have a transit shock and a storage excursion.",
+   "gridPos": {
+    "x": 0,
+    "y": 17,
+    "w": 9,
+    "h": 10
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "min": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#2563EB"
+     },
+     "custom": {
+      "fillOpacity": 88,
+      "gradientMode": "none"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Confirmed storage excursion"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#B91C1C"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Possible exposure (estimate)"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#94A3B8"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Transit shock"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#EA580C"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "orientation": "vertical",
+    "showValue": "always",
+    "stacking": "none",
+    "legend": {
+     "showLegend": true,
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "single"
+    },
+    "barWidth": 0.65,
+    "groupWidth": 0.7,
+    "xTickLabelRotation": 0
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT warehouse_id AS \"Warehouse\", lots_storage_excursion AS \"Confirmed storage excursion\", lots_possible_excursion AS \"Possible exposure (estimate)\", lots_transit_shock AS \"Transit shock\" FROM bi.eet_lot_by_warehouse ORDER BY warehouse_id"
+    }
+   ]
+  },
+  {
+   "id": 341,
+   "type": "table",
+   "title": "Lot Scorecard by Warehouse",
+   "description": "Alert = lots with a confirmed alert (own-zone storage breach or transit shock). Possible = estimate for lots without an own-zone sensor.",
+   "gridPos": {
+    "x": 9,
+    "y": 17,
+    "w": 15,
+    "h": 10
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "locale"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Alert (%)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Warehouse"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 100
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm"
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT warehouse_id AS \"Warehouse\", lots AS \"Lots\", lots_direct AS \"Direct\", lots_proxy AS \"Proxy\", lots_storage_excursion AS \"Storage Breach\", lots_possible_excursion AS \"Possible\", lots_transit_shock AS \"Transit Shock\", lots_any_alert AS \"Alert\", any_alert_pct AS \"Alert (%)\" FROM bi.eet_lot_by_warehouse ORDER BY warehouse_id"
+    }
+   ]
+  },
+  {
+   "id": 342,
+   "type": "table",
+   "title": "Lots With a Confirmed Alert: Trace to Medicine, Batch, Plant and Carrier (Top 10)",
+   "description": "Confirmed alerts only, sorted by breach readings measured in the own zone, then shocks. Follow the row left to right: where the lot is, which batch and plant it came from, which carrier brought it.",
+   "gridPos": {
+    "x": 0,
+    "y": 27,
+    "w": 24,
+    "h": 11
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "locale"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Degree-Hours"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Max Shock (g)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Coverage (%)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Lot"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 130
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Medicine"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 150
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Batch"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 170
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Carrier"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 200
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Shipment"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 150
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Zone"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 120
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm"
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT warehouse_lot_id AS \"Lot\", generic_name AS \"Medicine\", warehouse_id AS \"Wh\", storage_zone_id AS \"Zone\", sensor_link_type AS \"Link\", production_batch_id AS \"Batch\", plant_id AS \"Plant\", carrier_name AS \"Carrier\", shipment_id AS \"Shipment\", storage_temp_breaches AS \"Storage Breaches\", storage_degree_hours AS \"Degree-Hours\", transit_shock_alerts AS \"Shocks\", transit_max_shock_g AS \"Max Shock (g)\", sensor_coverage_pct AS \"Coverage (%)\", to_char(expiry_date, 'YYYY-MM-DD') AS \"Expiry\" FROM bi.eet_lot_trace_top LIMIT 10"
+    }
+   ]
+  },
+  {
+   "id": 343,
+   "type": "text",
+   "title": "Data Governance & Metric Contracts",
+   "description": "",
+   "gridPos": {
+    "x": 0,
+    "y": 38,
+    "w": 24,
+    "h": 5
+   },
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {
+    "mode": "markdown",
+    "content": "**Governance & Data Lineage:** Sensor readings from 2026-01 onward are synthetic refresh batches made by our oversampling step (30 days of new zone readings per batch, plus a logger for every shipment dispatched in that period). Step changes after 2025-12 come from that generator, not from business performance. In the real data no shipment ever left its temperature limits: the only transit alerts are shocks. Targets are assumptions.  \n**Metric Contracts (hover `(i)` on panels for details):** **Trace completeness**: Lots whose inbound shipment, production batch, plant AND transit logger readings are all found / lots dispatched on or before the latest sensor reading date x 100 | Grain: Percent; warehouse lot | Target: >= 95% (assumed) | Exclusions: Same date rule as logger coverage | **Lots with a confirmed alert**: Lots with a storage temperature breach measured by the sensor of their OWN zone (Direct link) OR a shock alert on the inbound shipment / all lots x 100 | Grain: Percent; warehouse lot | Target: n/a | Exclusions: Lots without an own-zone sensor are not counted here (see Possible exposure) | **Possible exposure (Proxy)**: Lots without an own-zone sensor for which a sensor of the same warehouse and temperature band had at least one breach reading during the lot's stay / all lots x 100 | Grain: Percent; warehouse lot | Target: n/a | Exclusions: An ESTIMATE, not a measurement: a breach in another zone does not prove that this lot was exposed. Long stays make it likely by chance | **Sensor link: Direct or Proxy**: Direct = the lot's own storage zone has a sensor. Proxy = no sensor in that zone, so we use the sensors of the same warehouse and the same temperature band (2-8 C or 15-25 C) | Grain: Label per lot | Target: Direct share >= 80% (assumed) | Exclusions: A Proxy reading is an estimate of the lot's exposure, not a measurement. Only Direct lots count as a confirmed storage excursion | **Sensor coverage of storage days**: Days of the lot's stay in the warehouse that have at least one sensor reading (own zone or proxy) / days in storage x 100 | Grain: Percent; lot | Target: n/a | Exclusions: Days after the last sensor reading count as not covered | **Change vs previous refresh**: Value after the latest BI refresh minus value after the refresh before it | Grain: Same unit as the KPI | Target: n/a | Exclusions: First refresh has no previous value"
+   }
+  }
+ ],
+ "templating": {
+  "list": []
+ },
+ "annotations": {
+  "list": []
+ }
+}

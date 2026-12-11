@@ -1,0 +1,828 @@
+{
+ "uid": "de-streaming",
+ "title": "DE 4 - Streaming Ingestion Monitoring (IoT Micro-Batches)",
+ "description": "Data engineering view: throughput, latency and malformed rows of the sensor stream",
+ "tags": [
+  "pharma",
+  "de",
+  "eet",
+  "streaming"
+ ],
+ "timezone": "browser",
+ "schemaVersion": 39,
+ "version": 1,
+ "refresh": "30s",
+ "time": {
+  "from": "now-7d",
+  "to": "now+1h"
+ },
+ "editable": true,
+ "graphTooltip": 1,
+ "panels": [
+  {
+   "id": 344,
+   "type": "text",
+   "title": "What This Dashboard Shows",
+   "description": "",
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 14,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {
+    "mode": "markdown",
+    "content": "**Streaming ingestion of IoT sensor readings (file 07).** Every file is cut into **micro-batches** of 5,000 readings in event-time order. Each micro-batch is validated and loaded into Postgres staging; one row per micro-batch is written to `staging.stream_batch_metrics`.  \n**Throughput** = readings loaded / load seconds. **End-to-end latency** = average source latency (event time to broker time, from the file) + our load seconds. **Malformed** = rows rejected by the validation rules. Data is read from files, so there is no live broker: the micro-batch is our simulation of a polling cycle."
+   }
+  },
+  {
+   "id": 345,
+   "type": "stat",
+   "title": "Latest Micro-Batch",
+   "description": "",
+   "gridPos": {
+    "x": 14,
+    "y": 0,
+    "w": 10,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#0F766E"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "orientation": "auto",
+    "text": {
+     "valueSize": 14
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT 'Micro-batch ' || micro_batch_no || ' of ' || COALESCE(substring(source_file from 'iot_(.*)\\.csv'), 'raw file 07') || ': ' || TO_CHAR(rows_loaded, 'FM999,999') || ' readings in ' || ROUND(load_seconds::numeric, 3) || ' s = ' || TO_CHAR(events_per_sec, 'FM999,999,999') || ' events/s, avg latency ' || ROUND(e2e_latency_s::numeric, 1) || ' s' AS latest FROM staging.stream_batch_metrics WHERE status = 'SUCCESS' ORDER BY micro_batch_id DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 346,
+   "type": "stat",
+   "title": "Micro-Batches Loaded (All Time)",
+   "description": "One row per micro-batch of 5,000 readings.",
+   "gridPos": {
+    "x": 0,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "decimals": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#1E40AF"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "orientation": "horizontal",
+    "justifyMode": "center",
+    "text": {
+     "valueSize": 28,
+     "titleSize": 12
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT COUNT(*) AS n FROM staging.stream_batch_metrics WHERE status = 'SUCCESS'"
+    }
+   ]
+  },
+  {
+   "id": 347,
+   "type": "stat",
+   "title": "Throughput, Last 20 Micro-Batches (Events per Second)",
+   "description": "",
+   "gridPos": {
+    "x": 6,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "decimals": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#1E40AF"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "orientation": "horizontal",
+    "justifyMode": "center",
+    "text": {
+     "valueSize": 28,
+     "titleSize": 12
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT ROUND(AVG(events_per_sec)) AS v FROM (SELECT events_per_sec FROM staging.stream_batch_metrics WHERE status = 'SUCCESS' ORDER BY micro_batch_id DESC LIMIT 20) t"
+    }
+   ]
+  },
+  {
+   "id": 348,
+   "type": "stat",
+   "title": "End-to-End Latency, Last 20 Micro-Batches (Seconds)",
+   "description": "",
+   "gridPos": {
+    "x": 12,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "decimals": 1,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#1E40AF"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "orientation": "horizontal",
+    "justifyMode": "center",
+    "text": {
+     "valueSize": 28,
+     "titleSize": 12
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT ROUND(AVG(e2e_latency_s)::numeric, 1) AS v FROM (SELECT e2e_latency_s FROM staging.stream_batch_metrics WHERE status = 'SUCCESS' ORDER BY micro_batch_id DESC LIMIT 20) t"
+    }
+   ]
+  },
+  {
+   "id": 349,
+   "type": "stat",
+   "title": "Malformed Rows Rejected (All Time, Target 0)",
+   "description": "Rows that failed a validation rule (null IDs, impossible values, flags that disagree with the limits of the row). They are kept in staging.stg_rejected_records.",
+   "gridPos": {
+    "x": 18,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "decimals": 0,
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#15803D",
+        "value": null
+       },
+       {
+        "color": "#B91C1C",
+        "value": 1
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "orientation": "horizontal",
+    "justifyMode": "center",
+    "text": {
+     "valueSize": 28,
+     "titleSize": 12
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT COALESCE(SUM(rows_malformed), 0) AS v FROM staging.stream_batch_metrics"
+    }
+   ]
+  },
+  {
+   "id": 350,
+   "type": "timeseries",
+   "title": "Throughput per Micro-Batch (Events per Second)",
+   "description": "Each point is one micro-batch of up to 5,000 readings.",
+   "gridPos": {
+    "x": 0,
+    "y": 7,
+    "w": 12,
+    "h": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "drawStyle": "line",
+      "lineInterpolation": "smooth",
+      "lineWidth": 2.5,
+      "showPoints": "always",
+      "pointSize": 6,
+      "fillOpacity": 16,
+      "gradientMode": "opacity",
+      "axisLabel": "events / second"
+     },
+     "min": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Events per second"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#2563EB"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi"
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "SELECT run_ts AS time, events_per_sec AS \"Events per second\" FROM staging.stream_batch_metrics WHERE status = 'SUCCESS' AND $__timeFilter(run_ts) ORDER BY run_ts"
+    }
+   ]
+  },
+  {
+   "id": 351,
+   "type": "timeseries",
+   "title": "Latency per Micro-Batch (Seconds)",
+   "description": "Source latency = ingestion time minus event time of each reading (from the file). Readings that arrive more than 300 seconds late are flagged as late arrivals.",
+   "gridPos": {
+    "x": 12,
+    "y": 7,
+    "w": 12,
+    "h": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "custom": {
+      "drawStyle": "line",
+      "lineInterpolation": "smooth",
+      "lineWidth": 2.5,
+      "showPoints": "always",
+      "pointSize": 6,
+      "fillOpacity": 16,
+      "gradientMode": "opacity",
+      "axisLabel": "seconds"
+     },
+     "min": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Average source latency"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#2563EB"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "95th percentile source latency"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#EA580C"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "End-to-end (source + load)"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#0F766E"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi"
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "SELECT run_ts AS time, avg_source_latency_s AS \"Average source latency\", p95_source_latency_s AS \"95th percentile source latency\", e2e_latency_s AS \"End-to-end (source + load)\" FROM staging.stream_batch_metrics WHERE status = 'SUCCESS' AND $__timeFilter(run_ts) ORDER BY run_ts"
+    }
+   ]
+  },
+  {
+   "id": 352,
+   "type": "table",
+   "title": "Last 15 Micro-Batches",
+   "description": "",
+   "gridPos": {
+    "x": 0,
+    "y": 15,
+    "w": 24,
+    "h": 15
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "locale"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Load (s)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 3
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Events/s"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Avg Latency (s)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "P95 Latency (s)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Loaded At"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 170
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Source File"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 200
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Status"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 130
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background",
+         "mode": "basic"
+        }
+       },
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "SUCCESS": {
+            "color": "dark-green",
+            "index": 0
+           },
+           "FAILED": {
+            "color": "dark-red",
+            "index": 1
+           }
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm"
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT to_char(run_ts, 'YYYY-MM-DD HH24:MI:SS') AS \"Loaded At\", COALESCE(substring(source_file from 'iot_(.*)\\.csv'), 'raw file 07') AS \"Source File\", micro_batch_no AS \"Batch No\", rows_received AS \"Received\", rows_loaded AS \"Loaded\", rows_malformed AS \"Malformed\", load_seconds AS \"Load (s)\", events_per_sec AS \"Events/s\", avg_source_latency_s AS \"Avg Latency (s)\", p95_source_latency_s AS \"P95 Latency (s)\", late_events AS \"Late Events\", status AS \"Status\" FROM staging.stream_batch_metrics ORDER BY micro_batch_id DESC LIMIT 15"
+    }
+   ]
+  },
+  {
+   "id": 353,
+   "type": "barchart",
+   "title": "Readings Loaded per Source File (Latest 10 Files)",
+   "description": "The first file is the real 2023-2025 data (file 07). Every DAG run adds new batch files.",
+   "gridPos": {
+    "x": 0,
+    "y": 31,
+    "w": 12,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "min": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#2563EB"
+     },
+     "custom": {
+      "fillOpacity": 88,
+      "gradientMode": "none"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "orientation": "vertical",
+    "showValue": "always",
+    "stacking": "none",
+    "legend": {
+     "showLegend": false,
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "single"
+    },
+    "barWidth": 0.65,
+    "groupWidth": 0.7,
+    "xTickLabelRotation": 0
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT COALESCE(substring(source_file from 'iot_(.*)\\.csv'), 'raw file 07') AS \"File\", SUM(rows_loaded) AS \"Readings Loaded\" FROM (SELECT * FROM staging.stream_batch_metrics WHERE status = 'SUCCESS') s GROUP BY source_file ORDER BY MAX(micro_batch_id) DESC LIMIT 10"
+    }
+   ]
+  },
+  {
+   "id": 354,
+   "type": "barchart",
+   "title": "Late Arrivals per Source File (Readings Older Than 300 Seconds, Latest 10 Files)",
+   "description": "",
+   "gridPos": {
+    "x": 12,
+    "y": 31,
+    "w": 12,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "min": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#EA580C"
+     },
+     "custom": {
+      "fillOpacity": 88,
+      "gradientMode": "none"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "orientation": "vertical",
+    "showValue": "always",
+    "stacking": "none",
+    "legend": {
+     "showLegend": false,
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "single"
+    },
+    "barWidth": 0.65,
+    "groupWidth": 0.7,
+    "xTickLabelRotation": 0
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT COALESCE(substring(source_file from 'iot_(.*)\\.csv'), 'raw file 07') AS \"File\", SUM(late_events) AS \"Late Arrivals\" FROM (SELECT * FROM staging.stream_batch_metrics WHERE status = 'SUCCESS') s GROUP BY source_file ORDER BY MAX(micro_batch_id) DESC LIMIT 10"
+    }
+   ]
+  },
+  {
+   "id": 355,
+   "type": "text",
+   "title": "Data Governance",
+   "description": "",
+   "gridPos": {
+    "x": 0,
+    "y": 40,
+    "w": 24,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {
+    "mode": "markdown",
+    "content": "**Assumptions:** one micro-batch = 5,000 readings of one file in event-time order (simulates a polling cycle; there is no live message broker). Throughput and load time include validation and the bulk COPY into Postgres on this laptop, so absolute numbers depend on the machine. Late arrival = data latency above 300 seconds (the rule found in the source file)."
+   }
+  }
+ ],
+ "templating": {
+  "list": []
+ },
+ "annotations": {
+  "list": []
+ }
+}

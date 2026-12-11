@@ -7,8 +7,8 @@
  ],
  "timezone": "browser",
  "schemaVersion": 39,
- "version": 5,
- "refresh": "10s",
+ "version": 6,
+ "refresh": "30s",
  "time": {
   "from": "now-7d",
   "to": "now"
@@ -505,6 +505,106 @@
     "xTickLabelRotation": 0
    },
    "description": "Totals of the latest month: unsorted copy vs table sorted by SnapshotDate vs Parquet partitioned by month. At about 120k rows all are fast; the Parquet files are slowest inside the Airflow container because opening many small files over the Windows shared folder is slow; partition pruning pays off at larger volumes. [IER extension]"
+  },
+  {
+   "id": 32,
+   "type": "stat",
+   "title": "EET queries executed",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 37,
+    "w": 6,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT COUNT(*) AS eet_queries FROM staging.metrics_query_log WHERE query_name LIKE 'EET%'"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "blue"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "auto",
+    "orientation": "auto"
+   },
+   "description": "Analytical queries of Phase 3 that were timed and logged. [EET extension]"
+  },
+  {
+   "id": 33,
+   "type": "barchart",
+   "title": "EET query optimisation: same question, three ways (ms, latest run)",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "gridPos": {
+    "x": 6,
+    "y": 37,
+    "w": 18,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT replace(query_name, 'EET Optimisation: latest month, ', '') AS variant, ROUND(execution_time_ms::numeric, 2) AS ms FROM (SELECT query_name, execution_time_ms, executed_at FROM staging.metrics_query_log WHERE query_name LIKE 'EET Optimisation%' ORDER BY executed_at DESC LIMIT 3) t ORDER BY 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "ms"
+    },
+    "overrides": []
+   },
+   "options": {
+    "orientation": "vertical",
+    "showValue": "always",
+    "legend": {
+     "showLegend": false
+    },
+    "tooltip": {
+     "mode": "single"
+    },
+    "barWidth": 0.7,
+    "groupWidth": 0.7,
+    "xTickLabelRotation": 0
+   },
+   "description": "Totals of the latest month of sensor readings: unsorted copy vs table sorted by event date vs the pre-aggregated hourly table. Zone loggers report every 3 hours, so the hourly table has almost as many rows as the readings table and gains little at this size. [EET extension]"
   }
  ],
  "templating": {
