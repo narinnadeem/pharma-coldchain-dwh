@@ -5,3 +5,5 @@ data/
 __pycache__/
 *.pyc
 config/airflow.cfg
+head_*.csv
+head_*.csv

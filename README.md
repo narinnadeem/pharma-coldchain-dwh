@@ -83,3 +83,9 @@ The DuckDB tasks of both DAGs use the Airflow pool `duckdb_writer` (1 slot): `do
 Excel files: `python scripts/build_ier_bi_layer.py --excel-only` and `python scripts/build_ier_dwh_excel.py` (written to data/bi_exports).
 
 **Milestone 3 deliverables** are in the folder `deliverables/`: Milestone.3.Report.pdf, Milestone.3.IER.DWH.Excel.xlsx, Milestone.3.IER.BI.Excel.xlsx.
+
+## Phase 3: End-to-End Traceability
+- DAG: dags/phase3_eet_pipeline.py (6 tasks)
+- IoT sensor data traced across lots and shipments
+- Grafana dashboards: BI 7, BI 8, BI 9 and DE 4
+- Deliverables: milestone_4 folder
