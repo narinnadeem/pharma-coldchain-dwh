@@ -1,0 +1,1077 @@
+{
+ "uid": "de-unified",
+ "title": "DE 5 - Unified Pipeline Observability (Master DAG, SLA, Gates, Generator)",
+ "description": "Data engineering view of the whole platform",
+ "tags": [
+  "pharma",
+  "de",
+  "ai",
+  "master"
+ ],
+ "timezone": "browser",
+ "schemaVersion": 39,
+ "version": 1,
+ "refresh": "30s",
+ "time": {
+  "from": "now-7d",
+  "to": "now+1h"
+ },
+ "editable": true,
+ "graphTooltip": 1,
+ "panels": [
+  {
+   "id": 738,
+   "type": "text",
+   "title": "What This Dashboard Shows",
+   "description": "",
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 16,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {
+    "mode": "markdown",
+    "content": "**One view of the whole platform.** The master DAG `master_ai_pipeline` runs the generator, the three marts (SDI, IER, EET) and the AI mart. Every task is timed against an **SLA budget** (MET / BREACHED / FAILED). **Cross-mart gates** wait until a mart has exactly the rows of its staging table. The **multi-threaded generator** (sales + hospital, Phase 2 files, IoT) reports its threads here. Row counts and ingestion come from the metric tables of Milestones 2 to 4."
+   }
+  },
+  {
+   "id": 739,
+   "type": "stat",
+   "title": "Last Master Run",
+   "description": "",
+   "gridPos": {
+    "x": 16,
+    "y": 0,
+    "w": 8,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#0F766E"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "orientation": "auto",
+    "text": {
+     "valueSize": 14
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT 'Run ' || COALESCE((SELECT to_char(MIN(started_at), 'MM-DD HH24:MI') FROM staging.sla_monitoring WHERE run_id = (SELECT run_id FROM staging.sla_monitoring ORDER BY id DESC LIMIT 1)), 'none yet') || ' UTC | ' || COALESCE((SELECT COUNT(*) FROM staging.sla_monitoring WHERE run_id = (SELECT run_id FROM staging.sla_monitoring ORDER BY id DESC LIMIT 1)), 0) || ' tasks | ' || COALESCE((SELECT ROUND(SUM(duration_s)::numeric, 1) FROM staging.sla_monitoring WHERE run_id = (SELECT run_id FROM staging.sla_monitoring ORDER BY id DESC LIMIT 1)), 0) || ' s of task time' AS last_run"
+    }
+   ]
+  },
+  {
+   "id": 740,
+   "type": "stat",
+   "title": "Master Runs Monitored (All Time)",
+   "description": "",
+   "gridPos": {
+    "x": 0,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "decimals": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#1E40AF"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "orientation": "horizontal",
+    "justifyMode": "center",
+    "text": {
+     "valueSize": 28,
+     "titleSize": 12
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT COUNT(DISTINCT run_id) FROM staging.sla_monitoring"
+    }
+   ]
+  },
+  {
+   "id": 741,
+   "type": "stat",
+   "title": "SLA Met, Last Run (%)",
+   "description": "Tasks of the last master run that finished within their SLA budget / monitored tasks x 100. A breach is a warning, not a failure.",
+   "gridPos": {
+    "x": 6,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "decimals": 1,
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#B91C1C",
+        "value": null
+       },
+       {
+        "color": "#F59E0B",
+        "value": 90
+       },
+       {
+        "color": "#15803D",
+        "value": 100
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "orientation": "horizontal",
+    "justifyMode": "center",
+    "text": {
+     "valueSize": 28,
+     "titleSize": 12
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT COALESCE(ROUND(100.0 * COUNT(*) FILTER (WHERE status = 'MET') / NULLIF(COUNT(*), 0), 1), 0) FROM staging.sla_monitoring WHERE run_id = (SELECT run_id FROM staging.sla_monitoring ORDER BY id DESC LIMIT 1)"
+    }
+   ]
+  },
+  {
+   "id": 742,
+   "type": "stat",
+   "title": "Failed Task Attempts (All Time)",
+   "description": "Attempts that raised an error. The task retry policy decides whether the run recovers.",
+   "gridPos": {
+    "x": 12,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "decimals": 0,
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#15803D",
+        "value": null
+       },
+       {
+        "color": "#B91C1C",
+        "value": 1
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "orientation": "horizontal",
+    "justifyMode": "center",
+    "text": {
+     "valueSize": 28,
+     "titleSize": 12
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT COUNT(*) FROM staging.sla_monitoring WHERE status = 'FAILED'"
+    }
+   ]
+  },
+  {
+   "id": 743,
+   "type": "stat",
+   "title": "Generator Errors (All Time)",
+   "description": "",
+   "gridPos": {
+    "x": 18,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "decimals": 0,
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#15803D",
+        "value": null
+       },
+       {
+        "color": "#B91C1C",
+        "value": 1
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "orientation": "horizontal",
+    "justifyMode": "center",
+    "text": {
+     "valueSize": 28,
+     "titleSize": 12
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT COALESCE(SUM(errors_total), 0) FROM staging.generator_status"
+    }
+   ]
+  },
+  {
+   "id": 744,
+   "type": "table",
+   "title": "SLA Monitoring: Last Master Run",
+   "description": "Budgets are about twice the usual duration of the phase DAGs on this laptop (assumption). Hard limits are the execution_timeout and retry policy of each task class.",
+   "gridPos": {
+    "x": 0,
+    "y": 7,
+    "w": 14,
+    "h": 17
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "locale"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Duration (s)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "SLA Budget (s)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Task"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 200
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Mart"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 80
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Try"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 50
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Started"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 90
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Status"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 130
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background",
+         "mode": "basic"
+        }
+       },
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "MET": {
+            "color": "dark-green",
+            "index": 0
+           },
+           "BREACHED": {
+            "color": "dark-orange",
+            "index": 1
+           },
+           "FAILED": {
+            "color": "dark-red",
+            "index": 2
+           }
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm"
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT task_id AS \"Task\", mart AS \"Mart\", try_number AS \"Try\", to_char(started_at, 'HH24:MI:SS') AS \"Started\", duration_s AS \"Duration (s)\", sla_s AS \"SLA Budget (s)\", status AS \"Status\" FROM staging.sla_monitoring WHERE run_id = (SELECT run_id FROM staging.sla_monitoring ORDER BY id DESC LIMIT 1) ORDER BY id"
+    }
+   ]
+  },
+  {
+   "id": 745,
+   "type": "barchart",
+   "title": "Task Time vs SLA Budget by Mart (Last Master Run, Seconds)",
+   "description": "",
+   "gridPos": {
+    "x": 14,
+    "y": 7,
+    "w": 10,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "min": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#2563EB"
+     },
+     "custom": {
+      "fillOpacity": 88,
+      "gradientMode": "none"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Duration"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#2563EB"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "SLA budget"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#64748B"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "orientation": "vertical",
+    "showValue": "always",
+    "stacking": "none",
+    "legend": {
+     "showLegend": true,
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "single"
+    },
+    "barWidth": 0.65,
+    "groupWidth": 0.7,
+    "xTickLabelRotation": 0
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT mart AS \"Mart\", ROUND(SUM(duration_s)::numeric, 1) AS \"Duration\", ROUND(SUM(sla_s)::numeric, 0) AS \"SLA budget\" FROM staging.sla_monitoring WHERE run_id = (SELECT run_id FROM staging.sla_monitoring ORDER BY id DESC LIMIT 1) GROUP BY mart ORDER BY MIN(id)"
+    }
+   ]
+  },
+  {
+   "id": 746,
+   "type": "timeseries",
+   "title": "Total Task Time per Master Run (Seconds)",
+   "description": "",
+   "gridPos": {
+    "x": 14,
+    "y": 16,
+    "w": 10,
+    "h": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "drawStyle": "line",
+      "lineInterpolation": "smooth",
+      "lineWidth": 2.5,
+      "showPoints": "always",
+      "pointSize": 6,
+      "fillOpacity": 16,
+      "gradientMode": "opacity",
+      "axisLabel": "seconds"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi"
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "SELECT MIN(started_at) AS time, ROUND(SUM(duration_s)::numeric, 1) AS \"Task time (s)\" FROM staging.sla_monitoring GROUP BY run_id ORDER BY 1"
+    }
+   ]
+  },
+  {
+   "id": 747,
+   "type": "table",
+   "title": "Cross-Mart Gates: Latest 12 Checks",
+   "description": "A gate is READY when each fact table of the mart has exactly the rows of its staging table in the latest metrics snapshot (and the snapshot is newer than the run start in a full run).",
+   "gridPos": {
+    "x": 0,
+    "y": 24,
+    "w": 14,
+    "h": 14
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "locale"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Checked"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 130
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Gate"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 60
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "State"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 90
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "State"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 130
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background",
+         "mode": "basic"
+        }
+       },
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "READY": {
+            "color": "dark-green",
+            "index": 0
+           },
+           "WAITING": {
+            "color": "dark-orange",
+            "index": 1
+           }
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm"
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT to_char(checked_at, 'MM-DD HH24:MI:SS') AS \"Checked\", gate AS \"Gate\", CASE WHEN ready THEN 'READY' ELSE 'WAITING' END AS \"State\", detail AS \"Detail\" FROM staging.gate_log ORDER BY id DESC LIMIT 12"
+    }
+   ]
+  },
+  {
+   "id": 748,
+   "type": "table",
+   "title": "Multi-Threaded Generator: Worker Threads",
+   "description": "sdi = sales + hospital demand, ier = manufacturing + delivery + warehouse snapshots, eet = IoT readings (waits for ier of the same cycle).",
+   "gridPos": {
+    "x": 14,
+    "y": 24,
+    "w": 10,
+    "h": 6
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "locale"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Rows"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Files"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Heartbeat Age (s)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm"
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT stream AS \"Stream\", thread_name AS \"Thread\", state AS \"State\", last_cycle AS \"Last Cycle\", files_total AS \"Files\", rows_total AS \"Rows\", errors_total AS \"Errors\", COALESCE(EXTRACT(EPOCH FROM ((now() AT TIME ZONE 'UTC') - heartbeat_at))::int, 0) AS \"Heartbeat Age (s)\" FROM staging.generator_status ORDER BY stream"
+    }
+   ]
+  },
+  {
+   "id": 749,
+   "type": "barchart",
+   "title": "Rows Generated per Stream (All Cycles)",
+   "description": "",
+   "gridPos": {
+    "x": 14,
+    "y": 30,
+    "w": 10,
+    "h": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "min": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#2563EB"
+     },
+     "custom": {
+      "fillOpacity": 88,
+      "gradientMode": "none"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "orientation": "vertical",
+    "showValue": "always",
+    "stacking": "none",
+    "legend": {
+     "showLegend": false,
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "single"
+    },
+    "barWidth": 0.65,
+    "groupWidth": 0.7,
+    "xTickLabelRotation": 0
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT stream AS \"Stream\", COALESCE(SUM(new_rows), 0) AS \"Rows\" FROM staging.generator_log WHERE status = 'SUCCESS' GROUP BY stream ORDER BY stream"
+    }
+   ]
+  },
+  {
+   "id": 750,
+   "type": "table",
+   "title": "Last Ingestion per Dataset (All Phases)",
+   "description": "Same source as DE 1.",
+   "gridPos": {
+    "x": 0,
+    "y": 38,
+    "w": 12,
+    "h": 11
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "locale"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Rows"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm"
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT CASE WHEN source_file ~ '(05_|incremental_sales)' THEN 'SDI 05 pharmacy sales' WHEN source_file ~ '(06_|incremental_hosp)' THEN 'SDI 06 hospital demand' WHEN source_file ~ '(02_|incremental_mfg)' THEN 'IER 02 manufacturing' WHEN source_file ~ '(03_|incremental_ship)' THEN 'IER 03 delivery' WHEN source_file ~ '(04_|incremental_wh)' THEN 'IER 04 warehouse snapshot' WHEN source_file ~ '(07_|incremental_iot)' THEN 'EET 07 IoT readings' ELSE 'SDI 01 master data' END AS \"Dataset\", COUNT(*) AS \"Loads\", SUM(rows_processed) AS \"Rows\", COUNT(*) FILTER (WHERE status <> 'SUCCESS') AS \"Failed\", to_char(MAX(created_at), 'YYYY-MM-DD HH24:MI') AS \"Last Load\" FROM staging.pipeline_metrics_batch GROUP BY 1 ORDER BY 1"
+    }
+   ]
+  },
+  {
+   "id": 751,
+   "type": "table",
+   "title": "Mart Row Counts (Latest Metrics Snapshot)",
+   "description": "Facts of all four phases, written by collect_metrics.py after every DAG run.",
+   "gridPos": {
+    "x": 12,
+    "y": 38,
+    "w": 12,
+    "h": 11
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "locale"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Rows"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm"
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT table_name AS \"Fact Table\", row_count AS \"Rows\" FROM staging.metrics_storage WHERE snapshot_ts = (SELECT MAX(snapshot_ts) FROM staging.metrics_storage) AND layer = 'mart' AND table_name LIKE 'Fact\\_%' ORDER BY row_count DESC"
+    }
+   ]
+  },
+  {
+   "id": 752,
+   "type": "text",
+   "title": "Data Governance",
+   "description": "",
+   "gridPos": {
+    "x": 0,
+    "y": 49,
+    "w": 24,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {
+    "mode": "markdown",
+    "content": "**Assumptions:** SLA budgets, retry delays and the readiness rule of the gates are our assumptions (see the report). A SLA breach is shown, not raised. The generator simulates 24/7 operations: one cycle adds one new 30-day business period per stream, so a short real interval stands for a continuous flow. Tables: `staging.sla_monitoring`, `staging.gate_log`, `staging.generator_status`, `staging.generator_log`."
+   }
+  }
+ ],
+ "templating": {
+  "list": []
+ },
+ "annotations": {
+  "list": []
+ }
+}

@@ -1,0 +1,1109 @@
+{
+ "uid": "bi-risk360",
+ "title": "BI 11 - Risk 360: Stock, Expiry and Cold Chain",
+ "description": "Quality and operations view: where stock, expiry and cold chain risk meet",
+ "tags": [
+  "pharma",
+  "bi",
+  "ai"
+ ],
+ "timezone": "browser",
+ "schemaVersion": 39,
+ "version": 1,
+ "refresh": "30s",
+ "time": {
+  "from": "2022-12-15T00:00:00.000Z",
+  "to": "2028-12-31T00:00:00.000Z"
+ },
+ "editable": true,
+ "graphTooltip": 1,
+ "panels": [
+  {
+   "id": 714,
+   "type": "text",
+   "title": "Purpose & Decision",
+   "description": "",
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 9,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {
+    "mode": "markdown",
+    "content": "**Q:** Which warehouse-medicine pairs combine stock, expiry and cold chain risk, and where do we act first?  \n**Action:** Move or discount near-expiry stock first, replenish the stockout pairs, quarantine lots with a confirmed alert, and close the sensor gaps in zones without their own logger."
+   }
+  },
+  {
+   "id": 715,
+   "type": "stat",
+   "title": "Key Takeaway (Auto-Updated on Refresh)",
+   "description": "",
+   "gridPos": {
+    "x": 9,
+    "y": 0,
+    "w": 9,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#1E3A8A"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "orientation": "auto",
+    "text": {
+     "valueSize": 14
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT 'Latest month: ' || ROUND(k.high_risk_pct::numeric, 1) || '% of ' || k.pairs_active || ' active warehouse-medicine pairs are High risk (' || CASE WHEN k.high_risk_pct <= 10.0 THEN 'within' ELSE 'above' END || ' the 10% limit); average risk score ' || ROUND(k.avg_risk_score::numeric, 2) || '. ' || CASE WHEN COALESCE((SELECT MAX(high_risk_pairs) FROM bi.ai_warehouse_scorecard), 0) = 0 THEN 'No warehouse has a High-risk pair (most pairs are Medium)' ELSE 'Highest risk: ' || (SELECT warehouse_id || ' (' || high_risk_pairs || ' high-risk pairs)' FROM bi.ai_warehouse_scorecard ORDER BY high_risk_pairs DESC, warehouse_id LIMIT 1) END || '. Cold chain: ' || k.confirmed_lots_12m || ' lots with a confirmed alert in the 12 months to ' || COALESCE(to_char(k.cold_chain_to, 'YYYY-MM'), 'n/a') || ' (' || ROUND(k.confirmed_alert_pct_12m::numeric, 1) || '% of lots started); months after that have no sensor data.' AS takeaway FROM (SELECT * FROM bi.ai_refresh_history ORDER BY refresh_no DESC LIMIT 1) k"
+    }
+   ]
+  },
+  {
+   "id": 716,
+   "type": "stat",
+   "title": "Pipeline Refresh Status",
+   "description": "",
+   "gridPos": {
+    "x": 18,
+    "y": 0,
+    "w": 6,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#0F766E"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "orientation": "auto",
+    "text": {
+     "valueSize": 14
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT 'AI refresh #' || refresh_no || ' | ' || to_char(refreshed_at, 'YYYY-MM-DD HH24:MI') || ' UTC | Data to ' || to_char(data_to, 'YYYY-MM') AS refreshed FROM bi.ai_refresh_history ORDER BY refresh_no DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 717,
+   "type": "stat",
+   "title": "High-Risk Share of Active Pairs (Limit <= 10%)",
+   "description": "Pairs with RiskBand High (risk score 6 or more) / active pairs x 100. Risk score = stock points (Stockout 3, Critical or Low 2, Overstock 1) + supply balance (Shortfall 2) + cold chain (Confirmed alert 3, Possible exposure 1) + expiry (Near expiry 2) | Grain: Percent; warehouse x medicine | Target: <= 10% (assumed) | Exclusions: Months without sensor data have no cold chain points (label 'No sensor data')",
+   "gridPos": {
+    "x": 0,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "decimals": 1,
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#15803D",
+        "value": null
+       },
+       {
+        "color": "#B91C1C",
+        "value": 10.0001
+       }
+      ]
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "vs Prev Refresh"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#1E293B"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "orientation": "horizontal",
+    "justifyMode": "center",
+    "text": {
+     "valueSize": 28,
+     "titleSize": 12
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT high_risk_pct AS \"Now\", high_risk_pct - LAG(high_risk_pct) OVER (ORDER BY refresh_no) AS \"vs Prev Refresh\" FROM bi.ai_refresh_history ORDER BY refresh_no DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 718,
+   "type": "stat",
+   "title": "Average Risk Score (0 to 10)",
+   "description": "Pairs with RiskBand High (risk score 6 or more) / active pairs x 100. Risk score = stock points (Stockout 3, Critical or Low 2, Overstock 1) + supply balance (Shortfall 2) + cold chain (Confirmed alert 3, Possible exposure 1) + expiry (Near expiry 2) | Grain: Percent; warehouse x medicine | Target: <= 10% (assumed) | Exclusions: Months without sensor data have no cold chain points (label 'No sensor data')",
+   "gridPos": {
+    "x": 6,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "decimals": 2,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#1E40AF"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "vs Prev Refresh"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#1E293B"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "orientation": "horizontal",
+    "justifyMode": "center",
+    "text": {
+     "valueSize": 28,
+     "titleSize": 12
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT avg_risk_score AS \"Now\", avg_risk_score - LAG(avg_risk_score) OVER (ORDER BY refresh_no) AS \"vs Prev Refresh\" FROM bi.ai_refresh_history ORDER BY refresh_no DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 719,
+   "type": "stat",
+   "title": "Lots With a Confirmed Alert, Sensor Window (% of Lots Started)",
+   "description": "Lots started in the window with a storage breach in their OWN zone (Direct sensor) or a shock on the inbound shipment / lots started x 100 | Grain: Percent; warehouse lot | Target: n/a | Exclusions: Lots without an own-zone sensor are not counted (see Possible exposure); months after the last sensor reading are left out",
+   "gridPos": {
+    "x": 12,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "decimals": 1,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#B45309"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "vs Prev Refresh"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#1E293B"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "orientation": "horizontal",
+    "justifyMode": "center",
+    "text": {
+     "valueSize": 28,
+     "titleSize": 12
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT confirmed_alert_pct_12m AS \"Now\", confirmed_alert_pct_12m - LAG(confirmed_alert_pct_12m) OVER (ORDER BY refresh_no) AS \"vs Prev Refresh\" FROM bi.ai_refresh_history ORDER BY refresh_no DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 720,
+   "type": "stat",
+   "title": "Near-Expiry Share of Stock Value (Limit <= 2%)",
+   "description": "Value of stock that expires within 90 days / stock value x 100, on the last snapshot day of the latest month | Grain: Percent; all warehouses | Target: <= 2% (assumed) | Exclusions: Only lots with stock on hand",
+   "gridPos": {
+    "x": 18,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "decimals": 2,
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#15803D",
+        "value": null
+       },
+       {
+        "color": "#B91C1C",
+        "value": 2.0001
+       }
+      ]
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "vs Prev Refresh"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#1E293B"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "orientation": "horizontal",
+    "justifyMode": "center",
+    "text": {
+     "valueSize": 28,
+     "titleSize": 12
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT near_expiry_pct AS \"Now\", near_expiry_pct - LAG(near_expiry_pct) OVER (ORDER BY refresh_no) AS \"vs Prev Refresh\" FROM bi.ai_refresh_history ORDER BY refresh_no DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 721,
+   "type": "timeseries",
+   "title": "High-Risk Share of Active Pairs per Month (%, Limit 10%)",
+   "description": "Pairs with RiskBand High (risk score 6 or more) / active pairs x 100. Risk score = stock points (Stockout 3, Critical or Low 2, Overstock 1) + supply balance (Shortfall 2) + cold chain (Confirmed alert 3, Possible exposure 1) + expiry (Near expiry 2) | Grain: Percent; warehouse x medicine | Target: <= 10% (assumed) | Exclusions: Months without sensor data have no cold chain points (label 'No sensor data')",
+   "gridPos": {
+    "x": 0,
+    "y": 7,
+    "w": 12,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "custom": {
+      "drawStyle": "line",
+      "lineInterpolation": "smooth",
+      "lineWidth": 2.5,
+      "showPoints": "never",
+      "pointSize": 6,
+      "fillOpacity": 16,
+      "gradientMode": "opacity",
+      "axisLabel": "% of active pairs"
+     },
+     "min": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "High-risk share (%)"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#B91C1C"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Limit (10%)"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#64748B"
+        }
+       },
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "dash",
+         "dash": [
+          8,
+          6
+         ]
+        }
+       },
+       {
+        "id": "custom.fillOpacity",
+        "value": 0
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi"
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "SELECT to_date(year_month || '-01', 'YYYY-MM-DD')::timestamp AS time, high_risk_pct AS \"High-risk share (%)\" FROM bi.ai_risk_trend WHERE pairs_active > 0 ORDER BY 1"
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "SELECT to_date(year_month || '-01', 'YYYY-MM-DD')::timestamp AS time, 10.0 AS \"Limit (10%)\" FROM bi.ai_risk_trend WHERE pairs_active > 0 ORDER BY 1"
+    }
+   ]
+  },
+  {
+   "id": 722,
+   "type": "barchart",
+   "title": "Risk Band of Active Pairs by Warehouse (Latest Month)",
+   "description": "Pairs with RiskBand High (risk score 6 or more) / active pairs x 100. Risk score = stock points (Stockout 3, Critical or Low 2, Overstock 1) + supply balance (Shortfall 2) + cold chain (Confirmed alert 3, Possible exposure 1) + expiry (Near expiry 2) | Grain: Percent; warehouse x medicine | Target: <= 10% (assumed) | Exclusions: Months without sensor data have no cold chain points (label 'No sensor data')",
+   "gridPos": {
+    "x": 12,
+    "y": 7,
+    "w": 12,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "min": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#2563EB"
+     },
+     "custom": {
+      "fillOpacity": 88,
+      "gradientMode": "none"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "High"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#B91C1C"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Medium"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#F59E0B"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Low"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#15803D"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "orientation": "vertical",
+    "showValue": "auto",
+    "stacking": "normal",
+    "legend": {
+     "showLegend": true,
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "single"
+    },
+    "barWidth": 0.65,
+    "groupWidth": 0.7,
+    "xTickLabelRotation": 0
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT warehouse_id AS \"Warehouse\", COALESCE(SUM(pairs) FILTER (WHERE risk_band = 'High'), 0) AS \"High\", COALESCE(SUM(pairs) FILTER (WHERE risk_band = 'Medium'), 0) AS \"Medium\", COALESCE(SUM(pairs) FILTER (WHERE risk_band = 'Low'), 0) AS \"Low\" FROM bi.ai_risk_band_wh GROUP BY 1 ORDER BY 1"
+    }
+   ]
+  },
+  {
+   "id": 723,
+   "type": "table",
+   "title": "Risk Matrix: Stock Status x Cold Chain Risk (Pairs, Latest Month)",
+   "description": "Counts of warehouse x medicine pairs in the latest month. 'No sensor data' = the month has no sensor readings yet (not the same as Clean).",
+   "gridPos": {
+    "x": 0,
+    "y": 16,
+    "w": 24,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "locale"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Confirmed alert"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Possible exposure"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Clean"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "No sensor data"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "All"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Confirmed alert"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background",
+         "mode": "basic"
+        }
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "thresholds"
+        }
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "color": "#14532D",
+           "value": null
+          },
+          {
+           "color": "#B45309",
+           "value": 1
+          },
+          {
+           "color": "#B91C1C",
+           "value": 11
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Possible exposure"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background",
+         "mode": "basic"
+        }
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "thresholds"
+        }
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "color": "#14532D",
+           "value": null
+          },
+          {
+           "color": "#B45309",
+           "value": 1
+          },
+          {
+           "color": "#B91C1C",
+           "value": 11
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm"
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT stock_status AS \"Stock Status\", COALESCE(SUM(pairs) FILTER (WHERE cold_chain_risk = 'Confirmed alert'), 0) AS \"Confirmed alert\", COALESCE(SUM(pairs) FILTER (WHERE cold_chain_risk = 'Possible exposure'), 0) AS \"Possible exposure\", COALESCE(SUM(pairs) FILTER (WHERE cold_chain_risk = 'Clean'), 0) AS \"Clean\", COALESCE(SUM(pairs) FILTER (WHERE cold_chain_risk = 'No sensor data'), 0) AS \"No sensor data\", SUM(pairs) AS \"All\" FROM bi.ai_risk_matrix GROUP BY 1 ORDER BY CASE stock_status WHEN 'Stockout' THEN 0 WHEN 'Critical or Low' THEN 1 WHEN 'Overstock' THEN 2 ELSE 3 END"
+    }
+   ]
+  },
+  {
+   "id": 724,
+   "type": "table",
+   "title": "Top 15 Medicines by Risk Score (Latest Month)",
+   "description": "Pairs with RiskBand High (risk score 6 or more) / active pairs x 100. Risk score = stock points (Stockout 3, Critical or Low 2, Overstock 1) + supply balance (Shortfall 2) + cold chain (Confirmed alert 3, Possible exposure 1) + expiry (Near expiry 2) | Grain: Percent; warehouse x medicine | Target: <= 10% (assumed) | Exclusions: Months without sensor data have no cold chain points (label 'No sensor data')",
+   "gridPos": {
+    "x": 0,
+    "y": 23,
+    "w": 24,
+    "h": 17
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "locale"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Risk Score"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Demand Packs"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Stock Packs"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Days of Cover"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Medicine"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 90
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Risk Band"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 130
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background",
+         "mode": "basic"
+        }
+       },
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "High": {
+            "color": "dark-red",
+            "index": 0
+           },
+           "Medium": {
+            "color": "dark-orange",
+            "index": 1
+           },
+           "Low": {
+            "color": "dark-green",
+            "index": 2
+           }
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm"
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT medicine_id AS \"Medicine\", generic_name AS \"Name\", risk_score AS \"Risk Score\", risk_band AS \"Risk Band\", stock_status AS \"Stock\", supply_balance AS \"Supply Balance\", cold_chain_risk AS \"Cold Chain\", expiry_risk AS \"Expiry\", demand_packs AS \"Demand Packs\", closing_stock_packs AS \"Stock Packs\", days_of_cover_end AS \"Days of Cover\" FROM bi.ai_medicine_risk_top ORDER BY risk_score DESC, demand_packs DESC"
+    }
+   ]
+  },
+  {
+   "id": 725,
+   "type": "text",
+   "title": "Data Governance & Metric Contracts",
+   "description": "",
+   "gridPos": {
+    "x": 0,
+    "y": 40,
+    "w": 24,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {
+    "mode": "markdown",
+    "content": "**Governance & Data Lineage:** The AI mart sits on top of the Phase 1, 2 and 3 marts. Everything after 2025-12 comes from our oversampling generators, so step changes come from the generators, not from business performance. Months without sensor data are shown as 'No sensor data', never as 'Clean'. Hospital demand is attached to a warehouse through an assumed bridge (same state, else same census region). Targets are assumptions.  \n**Metric Contracts (hover `(i)` on panels for details):** **High-risk share of active pairs**: Pairs with RiskBand High (risk score 6 or more) / active pairs x 100. Risk score = stock points (Stockout 3, Critical or Low 2, Overstock 1) + supply balance (Shortfall 2) + cold chain (Confirmed alert 3, Possible exposure 1) + expiry (Near expiry 2) | Grain: Percent; warehouse x medicine | Target: <= 10% (assumed) | Exclusions: Months without sensor data have no cold chain points (label 'No sensor data') | **Lots with a confirmed alert**: Lots started in the window with a storage breach in their OWN zone (Direct sensor) or a shock on the inbound shipment / lots started x 100 | Grain: Percent; warehouse lot | Target: n/a | Exclusions: Lots without an own-zone sensor are not counted (see Possible exposure); months after the last sensor reading are left out | **Near-expiry share of stock value**: Value of stock that expires within 90 days / stock value x 100, on the last snapshot day of the latest month | Grain: Percent; all warehouses | Target: <= 2% (assumed) | Exclusions: Only lots with stock on hand | **Change vs previous refresh**: Value after the latest BI refresh minus value after the refresh before it | Grain: Same unit as the KPI | Target: n/a | Exclusions: First refresh has no previous value"
+   }
+  }
+ ],
+ "templating": {
+  "list": []
+ },
+ "annotations": {
+  "list": []
+ }
+}

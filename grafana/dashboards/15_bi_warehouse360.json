@@ -1,0 +1,1081 @@
+{
+ "uid": "bi-warehouse360",
+ "title": "BI 12 - Warehouse 360 Scorecard and Hospital Service",
+ "description": "Network view: warehouse performance and hospital service",
+ "tags": [
+  "pharma",
+  "bi",
+  "ai"
+ ],
+ "timezone": "browser",
+ "schemaVersion": 39,
+ "version": 1,
+ "refresh": "30s",
+ "time": {
+  "from": "2022-12-15T00:00:00.000Z",
+  "to": "2028-12-31T00:00:00.000Z"
+ },
+ "editable": true,
+ "graphTooltip": 1,
+ "panels": [
+  {
+   "id": 726,
+   "type": "text",
+   "title": "Purpose & Decision",
+   "description": "",
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 9,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {
+    "mode": "markdown",
+    "content": "**Q:** Which warehouse of the network performs worst on stock, flow, expiry, cold chain and hospital service?  \n**Action:** Fix the warehouse with the highest high-risk share first, rebalance stock toward warehouses whose hospitals have unfulfilled demand, and review the hospital-to-warehouse assignment where service is weak."
+   }
+  },
+  {
+   "id": 727,
+   "type": "stat",
+   "title": "Key Takeaway (Auto-Updated on Refresh)",
+   "description": "",
+   "gridPos": {
+    "x": 9,
+    "y": 0,
+    "w": 9,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#1E3A8A"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "orientation": "auto",
+    "text": {
+     "valueSize": 14
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT 'Last 12 months (to ' || to_char(k.data_to, 'YYYY-MM') || '): hospital service level ' || ROUND(k.service_level_pct_12m::numeric, 1) || '% (' || CASE WHEN k.service_level_pct_12m >= 95.0 THEN 'on target' ELSE 'below the 95% target' END || '), unfulfilled demand ' || ROUND(k.unfulfilled_pct_12m::numeric, 1) || '% (' || CASE WHEN k.unfulfilled_pct_12m <= 5.0 THEN 'within' ELSE 'above' END || ' the 5% limit). Weakest serving warehouse: ' || COALESCE((SELECT warehouse_id || ' (' || ROUND(unfulfilled_pct::numeric, 1) || '% unfulfilled)' FROM bi.ai_service_by_wh WHERE unfulfilled_pct IS NOT NULL ORDER BY unfulfilled_pct DESC, warehouse_id LIMIT 1), 'n/a') || '; high-risk share: ' || CASE WHEN COALESCE((SELECT MAX(high_risk_pct) FROM bi.ai_warehouse_scorecard), 0) = 0 THEN 'no warehouse has a High-risk pair' ELSE (SELECT warehouse_id || ' (' || ROUND(high_risk_pct::numeric, 1) || '%)' FROM bi.ai_warehouse_scorecard WHERE high_risk_pct IS NOT NULL ORDER BY high_risk_pct DESC, warehouse_id LIMIT 1) END || '.' AS takeaway FROM (SELECT * FROM bi.ai_refresh_history ORDER BY refresh_no DESC LIMIT 1) k"
+    }
+   ]
+  },
+  {
+   "id": 728,
+   "type": "stat",
+   "title": "Pipeline Refresh Status",
+   "description": "",
+   "gridPos": {
+    "x": 18,
+    "y": 0,
+    "w": 6,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#0F766E"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "orientation": "auto",
+    "text": {
+     "valueSize": 14
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT 'AI refresh #' || refresh_no || ' | ' || to_char(refreshed_at, 'YYYY-MM-DD HH24:MI') || ' UTC | Data to ' || to_char(data_to, 'YYYY-MM') AS refreshed FROM bi.ai_refresh_history ORDER BY refresh_no DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 729,
+   "type": "stat",
+   "title": "Hospital Service Level, 12 Months (Target >= 95%)",
+   "description": "Average of the source field ServiceLevelPct over hospital x medicine x month records | Grain: Percent; hospital demand record | Target: >= 95% (assumed) | Exclusions: Hospital demand records only (pharmacy sales have no service level)",
+   "gridPos": {
+    "x": 0,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "decimals": 1,
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#B91C1C",
+        "value": null
+       },
+       {
+        "color": "#15803D",
+        "value": 95.0
+       }
+      ]
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "vs Prev Refresh"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#1E293B"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "orientation": "horizontal",
+    "justifyMode": "center",
+    "text": {
+     "valueSize": 28,
+     "titleSize": 12
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT service_level_pct_12m AS \"Now\", service_level_pct_12m - LAG(service_level_pct_12m) OVER (ORDER BY refresh_no) AS \"vs Prev Refresh\" FROM bi.ai_refresh_history ORDER BY refresh_no DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 730,
+   "type": "stat",
+   "title": "Unfulfilled Hospital Demand (Limit <= 5%)",
+   "description": "Unfulfilled packs / requested packs x 100 | Grain: Percent; hospital demand record | Target: <= 5% (assumed) | Exclusions: Served by the warehouse that the bridge Dim_HospitalServing assigns (same state, else same census region)",
+   "gridPos": {
+    "x": 6,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "decimals": 1,
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#15803D",
+        "value": null
+       },
+       {
+        "color": "#B91C1C",
+        "value": 5.0001
+       }
+      ]
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "vs Prev Refresh"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#1E293B"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "orientation": "horizontal",
+    "justifyMode": "center",
+    "text": {
+     "valueSize": 28,
+     "titleSize": 12
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT unfulfilled_pct_12m AS \"Now\", unfulfilled_pct_12m - LAG(unfulfilled_pct_12m) OVER (ORDER BY refresh_no) AS \"vs Prev Refresh\" FROM bi.ai_refresh_history ORDER BY refresh_no DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 731,
+   "type": "stat",
+   "title": "High-Risk Share of Active Pairs (Limit <= 10%)",
+   "description": "Pairs with RiskBand High (risk score 6 or more) / active pairs x 100. Risk score = stock points (Stockout 3, Critical or Low 2, Overstock 1) + supply balance (Shortfall 2) + cold chain (Confirmed alert 3, Possible exposure 1) + expiry (Near expiry 2) | Grain: Percent; warehouse x medicine | Target: <= 10% (assumed) | Exclusions: Months without sensor data have no cold chain points (label 'No sensor data')",
+   "gridPos": {
+    "x": 12,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "decimals": 1,
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#15803D",
+        "value": null
+       },
+       {
+        "color": "#B91C1C",
+        "value": 10.0001
+       }
+      ]
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "vs Prev Refresh"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#1E293B"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "orientation": "horizontal",
+    "justifyMode": "center",
+    "text": {
+     "valueSize": 28,
+     "titleSize": 12
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT high_risk_pct AS \"Now\", high_risk_pct - LAG(high_risk_pct) OVER (ORDER BY refresh_no) AS \"vs Prev Refresh\" FROM bi.ai_refresh_history ORDER BY refresh_no DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 732,
+   "type": "stat",
+   "title": "Lots With a Confirmed Alert, Sensor Window (Count)",
+   "description": "Lots started in the window with a storage breach in their OWN zone (Direct sensor) or a shock on the inbound shipment / lots started x 100 | Grain: Percent; warehouse lot | Target: n/a | Exclusions: Lots without an own-zone sensor are not counted (see Possible exposure); months after the last sensor reading are left out",
+   "gridPos": {
+    "x": 18,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "decimals": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#B45309"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "vs Prev Refresh"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#1E293B"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "orientation": "horizontal",
+    "justifyMode": "center",
+    "text": {
+     "valueSize": 28,
+     "titleSize": 12
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT confirmed_lots_12m AS \"Now\", confirmed_lots_12m - LAG(confirmed_lots_12m) OVER (ORDER BY refresh_no) AS \"vs Prev Refresh\" FROM bi.ai_refresh_history ORDER BY refresh_no DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 733,
+   "type": "table",
+   "title": "Warehouse Scorecard (Stock and Risk: Latest Month; Flow, Service and Lots: Last 12 Months)",
+   "description": "Status compares the high-risk share of active pairs with its limit.",
+   "gridPos": {
+    "x": 0,
+    "y": 7,
+    "w": 24,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "locale"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Stock Value (USD)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Near-Expiry (%)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Inbound / Outbound (%)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Unfulfilled (%)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "High Risk (%)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Warehouse"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 90
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "City"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 110
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "State"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 60
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Status"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 130
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background",
+         "mode": "basic"
+        }
+       },
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "▲ On target": {
+            "color": "dark-green",
+            "index": 0
+           },
+           "▼ Below target": {
+            "color": "dark-red",
+            "index": 1
+           },
+           "▲ Within limit": {
+            "color": "dark-green",
+            "index": 2
+           },
+           "▼ Above limit": {
+            "color": "dark-red",
+            "index": 3
+           }
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm"
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT warehouse_id AS \"Warehouse\", city AS \"City\", state AS \"State\", stock_value_usd AS \"Stock Value (USD)\", near_expiry_pct AS \"Near-Expiry (%)\", pairs_active AS \"Active Pairs\", stockout_pairs AS \"Stockout Pairs\", overstock_pairs AS \"Overstock Pairs\", flow_ratio_pct AS \"Inbound / Outbound (%)\", unfulfilled_pct AS \"Unfulfilled (%)\", lots_confirmed_12m AS \"Confirmed Alert Lots\", high_risk_pct AS \"High Risk (%)\", status AS \"Status\" FROM bi.ai_warehouse_scorecard ORDER BY warehouse_id"
+    }
+   ]
+  },
+  {
+   "id": 734,
+   "type": "barchart",
+   "title": "Unfulfilled Hospital Demand by Serving Warehouse (%, Limit 5%)",
+   "description": "Unfulfilled packs / requested packs x 100 | Grain: Percent; hospital demand record | Target: <= 5% (assumed) | Exclusions: Served by the warehouse that the bridge Dim_HospitalServing assigns (same state, else same census region)",
+   "gridPos": {
+    "x": 0,
+    "y": 16,
+    "w": 12,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "min": 0,
+     "color": {
+      "mode": "thresholds"
+     },
+     "custom": {
+      "fillOpacity": 88,
+      "gradientMode": "none"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#15803D",
+        "value": null
+       },
+       {
+        "color": "#B91C1C",
+        "value": 5.0001
+       }
+      ]
+     },
+     "decimals": 2
+    },
+    "overrides": []
+   },
+   "options": {
+    "orientation": "vertical",
+    "showValue": "always",
+    "stacking": "none",
+    "legend": {
+     "showLegend": false,
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "single"
+    },
+    "barWidth": 0.65,
+    "groupWidth": 0.7,
+    "xTickLabelRotation": 0
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT warehouse_id AS \"Warehouse\", unfulfilled_pct AS \"Unfulfilled (%)\" FROM bi.ai_service_by_wh ORDER BY warehouse_id"
+    }
+   ]
+  },
+  {
+   "id": 735,
+   "type": "timeseries",
+   "title": "Hospital Service Level per Month (%, Target 95%)",
+   "description": "Average of the source field ServiceLevelPct over hospital x medicine x month records | Grain: Percent; hospital demand record | Target: >= 95% (assumed) | Exclusions: Hospital demand records only (pharmacy sales have no service level)",
+   "gridPos": {
+    "x": 12,
+    "y": 16,
+    "w": 12,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "custom": {
+      "drawStyle": "line",
+      "lineInterpolation": "smooth",
+      "lineWidth": 2.5,
+      "showPoints": "never",
+      "pointSize": 6,
+      "fillOpacity": 16,
+      "gradientMode": "opacity",
+      "axisLabel": "average service level"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Service level (%)"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#2563EB"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Target (95%)"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#15803D"
+        }
+       },
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "dash",
+         "dash": [
+          8,
+          6
+         ]
+        }
+       },
+       {
+        "id": "custom.fillOpacity",
+        "value": 0
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi"
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "SELECT to_date(year_month || '-01', 'YYYY-MM-DD')::timestamp AS time, service_level_pct AS \"Service level (%)\" FROM bi.ai_monthly WHERE service_level_pct IS NOT NULL ORDER BY 1"
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "SELECT to_date(year_month || '-01', 'YYYY-MM-DD')::timestamp AS time, 95.0 AS \"Target (95%)\" FROM bi.ai_monthly WHERE service_level_pct IS NOT NULL ORDER BY 1"
+    }
+   ]
+  },
+  {
+   "id": 736,
+   "type": "table",
+   "title": "Hospitals: Demand, Unfulfilled Packs and Serving Warehouse (Last 12 Months)",
+   "description": "Hospitals are served by the warehouse of the same state, else of the same census region (assumption: the data has no hospital-to-warehouse link).",
+   "gridPos": {
+    "x": 0,
+    "y": 25,
+    "w": 24,
+    "h": 14
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "locale"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Consumed Packs"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Unfulfilled Packs"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Unfulfilled (%)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Service Level (%)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Hospital"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 90
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "State"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 60
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Serving Warehouse"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 130
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Link Rule"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 120
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm"
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT hospital_id AS \"Hospital\", hospital_name AS \"Name\", state AS \"State\", serving_warehouse AS \"Serving Warehouse\", link_rule AS \"Link Rule\", consumed_12m AS \"Consumed Packs\", unfulfilled_12m AS \"Unfulfilled Packs\", unfulfilled_pct AS \"Unfulfilled (%)\", avg_service_level_pct AS \"Service Level (%)\" FROM bi.ai_hospital_service ORDER BY unfulfilled_pct DESC NULLS LAST, hospital_id"
+    }
+   ]
+  },
+  {
+   "id": 737,
+   "type": "text",
+   "title": "Data Governance & Metric Contracts",
+   "description": "",
+   "gridPos": {
+    "x": 0,
+    "y": 39,
+    "w": 24,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {
+    "mode": "markdown",
+    "content": "**Governance & Data Lineage:** The AI mart sits on top of the Phase 1, 2 and 3 marts. Everything after 2025-12 comes from our oversampling generators, so step changes come from the generators, not from business performance. Months without sensor data are shown as 'No sensor data', never as 'Clean'. Hospital demand is attached to a warehouse through an assumed bridge (same state, else same census region). Targets are assumptions.  \n**Metric Contracts (hover `(i)` on panels for details):** **Hospital service level**: Average of the source field ServiceLevelPct over hospital x medicine x month records | Grain: Percent; hospital demand record | Target: >= 95% (assumed) | Exclusions: Hospital demand records only (pharmacy sales have no service level) | **Unfulfilled hospital demand**: Unfulfilled packs / requested packs x 100 | Grain: Percent; hospital demand record | Target: <= 5% (assumed) | Exclusions: Served by the warehouse that the bridge Dim_HospitalServing assigns (same state, else same census region) | **High-risk share of active pairs**: Pairs with RiskBand High (risk score 6 or more) / active pairs x 100. Risk score = stock points (Stockout 3, Critical or Low 2, Overstock 1) + supply balance (Shortfall 2) + cold chain (Confirmed alert 3, Possible exposure 1) + expiry (Near expiry 2) | Grain: Percent; warehouse x medicine | Target: <= 10% (assumed) | Exclusions: Months without sensor data have no cold chain points (label 'No sensor data') | **Lots with a confirmed alert**: Lots started in the window with a storage breach in their OWN zone (Direct sensor) or a shock on the inbound shipment / lots started x 100 | Grain: Percent; warehouse lot | Target: n/a | Exclusions: Lots without an own-zone sensor are not counted (see Possible exposure); months after the last sensor reading are left out | **Change vs previous refresh**: Value after the latest BI refresh minus value after the refresh before it | Grain: Same unit as the KPI | Target: n/a | Exclusions: First refresh has no previous value"
+   }
+  }
+ ],
+ "templating": {
+  "list": []
+ },
+ "annotations": {
+  "list": []
+ }
+}

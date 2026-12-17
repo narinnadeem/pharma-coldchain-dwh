@@ -35,7 +35,10 @@ MART_FACTS = {"Fact_Sales": ("DateKey", "Dim_Date"), "Fact_HospitalDemand": ("Da
               "Fact_SensorReading": ("EventDateKey", "Dim_Calendar"),
               "Fact_ThermalExposureHourly": ("EventDateKey", "Dim_Calendar"),
               "Fact_ShipmentTrace": ("DispatchDateKey", "Dim_Calendar"),
-              "Fact_LotTrace": ("FirstSnapshotDateKey", "Dim_Calendar")}
+              "Fact_LotTrace": ("FirstSnapshotDateKey", "Dim_Calendar"),
+              # Phase 4 (AI)
+              "Fact_Enterprise360_Monthly": ("MonthEndDateKey", "Dim_Calendar"),
+              "Fact_Inventory360_WarehouseMonthly": ("MonthEndDateKey", "Dim_Calendar")}
 PARQUET_ROOT = os.path.join(BASE_DIR, "data", "parquet")
 
 DDL = """

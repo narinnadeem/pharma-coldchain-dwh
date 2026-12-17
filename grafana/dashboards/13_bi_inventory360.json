@@ -1,0 +1,1195 @@
+{
+ "uid": "bi-inventory360",
+ "title": "BI 10 - Enterprise Inventory 360: Supply, Demand and Stock",
+ "description": "Inventory planner view across the SDI, IER and EET marts",
+ "tags": [
+  "pharma",
+  "bi",
+  "ai"
+ ],
+ "timezone": "browser",
+ "schemaVersion": 39,
+ "version": 1,
+ "refresh": "30s",
+ "time": {
+  "from": "2022-12-15T00:00:00.000Z",
+  "to": "2028-12-31T00:00:00.000Z"
+ },
+ "editable": true,
+ "graphTooltip": 1,
+ "panels": [
+  {
+   "id": 701,
+   "type": "text",
+   "title": "Purpose & Decision",
+   "description": "",
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 9,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {
+    "mode": "markdown",
+    "content": "**Q:** Do we supply what pharmacies and hospitals use, and is the stock healthy and in the right place?  \n**Action:** Rebalance stock between warehouses before ordering more, slow production of the medicines with the biggest surplus, and fix the shortfall medicines first."
+   }
+  },
+  {
+   "id": 702,
+   "type": "stat",
+   "title": "Key Takeaway (Auto-Updated on Refresh)",
+   "description": "",
+   "gridPos": {
+    "x": 9,
+    "y": 0,
+    "w": 9,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#1E3A8A"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "orientation": "auto",
+    "text": {
+     "valueSize": 14
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT 'Last 12 months (to ' || to_char(k.data_to, 'YYYY-MM') || '): supply is ' || ROUND(k.supply_demand_ratio_pct::numeric, 1) || '% of demand (' || CASE WHEN k.supply_demand_ratio_pct > 125.0 THEN 'over-supplied' WHEN k.supply_demand_ratio_pct < 90.0 THEN 'under-supplied' ELSE 'balanced' END || '). Stock value $' || TO_CHAR(k.stock_value_usd, 'FM999,999,999') || ', of which ' || ROUND(k.near_expiry_pct::numeric, 2) || '% expires within 90 days. ' || ROUND(k.stockout_pct::numeric, 1) || '% of active warehouse-medicine pairs are in stockout. ' || COALESCE('Largest surplus: ' || (SELECT medicine_id || ' (+' || TO_CHAR(gap_12m, 'FM999,999,999') || ' packs)' FROM bi.ai_gap_top WHERE direction = 'Surplus' ORDER BY gap_12m DESC LIMIT 1), 'No medicine has a surplus') || COALESCE('; largest shortfall: ' || (SELECT medicine_id || ' (' || TO_CHAR(gap_12m, 'FM999,999,999') || ' packs)' FROM bi.ai_gap_top WHERE direction = 'Shortfall' ORDER BY gap_12m LIMIT 1) || '.', '; no medicine has a shortfall.') AS takeaway FROM (SELECT * FROM bi.ai_refresh_history ORDER BY refresh_no DESC LIMIT 1) k"
+    }
+   ]
+  },
+  {
+   "id": 703,
+   "type": "stat",
+   "title": "Pipeline Refresh Status",
+   "description": "",
+   "gridPos": {
+    "x": 18,
+    "y": 0,
+    "w": 6,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#0F766E"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "orientation": "auto",
+    "text": {
+     "valueSize": 14
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT 'AI refresh #' || refresh_no || ' | ' || to_char(refreshed_at, 'YYYY-MM-DD HH24:MI') || ' UTC | Data to ' || to_char(data_to, 'YYYY-MM') AS refreshed FROM bi.ai_refresh_history ORDER BY refresh_no DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 704,
+   "type": "stat",
+   "title": "Supply / Demand, Last 12 Months (Target 90-125%)",
+   "description": "Packs received in the warehouses (delivery lines, by dispatch month) / demand packs x 100. Demand = pharmacy sales packs + hospital consumed packs | Grain: Percent; all medicines, last 12 months of the mart | Target: 90% to 125% (assumed) | Exclusions: Sales and hospital demand are added because both are packs leaving the supply chain; the generated data does not reconcile them (supply is about 1.3 to 1.5 times demand)",
+   "gridPos": {
+    "x": 0,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "decimals": 1,
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#B91C1C",
+        "value": null
+       },
+       {
+        "color": "#15803D",
+        "value": 90.0
+       },
+       {
+        "color": "#F59E0B",
+        "value": 125.0001
+       }
+      ]
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "vs Prev Refresh"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#1E293B"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "orientation": "horizontal",
+    "justifyMode": "center",
+    "text": {
+     "valueSize": 28,
+     "titleSize": 12
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT supply_demand_ratio_pct AS \"Now\", supply_demand_ratio_pct - LAG(supply_demand_ratio_pct) OVER (ORDER BY refresh_no) AS \"vs Prev Refresh\" FROM bi.ai_refresh_history ORDER BY refresh_no DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 705,
+   "type": "stat",
+   "title": "Stock Value, Latest Month (USD)",
+   "description": "Closing stock packs x unit manufacturing cost valid on the snapshot date (SCD2), on the last snapshot day of the latest month, all warehouses | Grain: USD; warehouse x medicine | Target: n/a | Exclusions: Quarantined and depleted lots have no stock value",
+   "gridPos": {
+    "x": 6,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currencyUSD",
+     "decimals": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#1E40AF"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "vs Prev Refresh"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#1E293B"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "orientation": "horizontal",
+    "justifyMode": "center",
+    "text": {
+     "valueSize": 28,
+     "titleSize": 12
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT stock_value_usd AS \"Now\", stock_value_usd - LAG(stock_value_usd) OVER (ORDER BY refresh_no) AS \"vs Prev Refresh\" FROM bi.ai_refresh_history ORDER BY refresh_no DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 706,
+   "type": "stat",
+   "title": "Near-Expiry Share of Stock Value (Limit <= 2%)",
+   "description": "Value of stock that expires within 90 days / stock value x 100, on the last snapshot day of the latest month | Grain: Percent; all warehouses | Target: <= 2% (assumed) | Exclusions: Only lots with stock on hand",
+   "gridPos": {
+    "x": 12,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "decimals": 2,
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#15803D",
+        "value": null
+       },
+       {
+        "color": "#B91C1C",
+        "value": 2.0001
+       }
+      ]
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "vs Prev Refresh"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#1E293B"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "orientation": "horizontal",
+    "justifyMode": "center",
+    "text": {
+     "valueSize": 28,
+     "titleSize": 12
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT near_expiry_pct AS \"Now\", near_expiry_pct - LAG(near_expiry_pct) OVER (ORDER BY refresh_no) AS \"vs Prev Refresh\" FROM bi.ai_refresh_history ORDER BY refresh_no DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 707,
+   "type": "stat",
+   "title": "Stockout Share of Active Pairs (Limit <= 10%)",
+   "description": "Warehouse x medicine pairs whose cover status is Stockout / pairs that have a stock status (not 'No stock data') x 100, last snapshot day of the latest month | Grain: Percent; warehouse x medicine | Target: <= 10% (assumed) | Exclusions: Pairs with no stock and no demand are not active",
+   "gridPos": {
+    "x": 18,
+    "y": 4,
+    "w": 6,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "decimals": 1,
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#15803D",
+        "value": null
+       },
+       {
+        "color": "#B91C1C",
+        "value": 10.0001
+       }
+      ]
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "vs Prev Refresh"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#1E293B"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "orientation": "horizontal",
+    "justifyMode": "center",
+    "text": {
+     "valueSize": 28,
+     "titleSize": 12
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT stockout_pct AS \"Now\", stockout_pct - LAG(stockout_pct) OVER (ORDER BY refresh_no) AS \"vs Prev Refresh\" FROM bi.ai_refresh_history ORDER BY refresh_no DESC LIMIT 1"
+    }
+   ]
+  },
+  {
+   "id": 708,
+   "type": "timeseries",
+   "title": "Supply vs Demand per Month (Packs)",
+   "description": "Packs received in the warehouses (delivery lines, by dispatch month) / demand packs x 100. Demand = pharmacy sales packs + hospital consumed packs | Grain: Percent; all medicines, last 12 months of the mart | Target: 90% to 125% (assumed) | Exclusions: Sales and hospital demand are added because both are packs leaving the supply chain; the generated data does not reconcile them (supply is about 1.3 to 1.5 times demand)",
+   "gridPos": {
+    "x": 0,
+    "y": 7,
+    "w": 12,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "drawStyle": "line",
+      "lineInterpolation": "smooth",
+      "lineWidth": 2.5,
+      "showPoints": "never",
+      "pointSize": 6,
+      "fillOpacity": 16,
+      "gradientMode": "opacity",
+      "axisLabel": "packs per month"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Demand (sales + hospital)"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#2563EB"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Supply (received in warehouses)"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#EA580C"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi"
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "SELECT to_date(year_month || '-01', 'YYYY-MM-DD')::timestamp AS time, demand_packs AS \"Demand (sales + hospital)\" FROM bi.ai_monthly ORDER BY 1"
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "SELECT to_date(year_month || '-01', 'YYYY-MM-DD')::timestamp AS time, supply_packs AS \"Supply (received in warehouses)\" FROM bi.ai_monthly ORDER BY 1"
+    }
+   ]
+  },
+  {
+   "id": 709,
+   "type": "timeseries",
+   "title": "Near-Expiry Share of Stock Value per Month (%, Limit 2%)",
+   "description": "Value of stock that expires within 90 days / stock value x 100, on the last snapshot day of the latest month | Grain: Percent; all warehouses | Target: <= 2% (assumed) | Exclusions: Only lots with stock on hand",
+   "gridPos": {
+    "x": 12,
+    "y": 7,
+    "w": 12,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "custom": {
+      "drawStyle": "line",
+      "lineInterpolation": "smooth",
+      "lineWidth": 2.5,
+      "showPoints": "never",
+      "pointSize": 6,
+      "fillOpacity": 16,
+      "gradientMode": "opacity",
+      "axisLabel": "% of stock value"
+     },
+     "min": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Near-expiry share (%)"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#0F766E"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Limit (2%)"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#B91C1C"
+        }
+       },
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "dash",
+         "dash": [
+          8,
+          6
+         ]
+        }
+       },
+       {
+        "id": "custom.fillOpacity",
+        "value": 0
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi"
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "SELECT to_date(year_month || '-01', 'YYYY-MM-DD')::timestamp AS time, near_expiry_pct AS \"Near-expiry share (%)\" FROM bi.ai_monthly ORDER BY 1"
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "SELECT to_date(year_month || '-01', 'YYYY-MM-DD')::timestamp AS time, 2.0 AS \"Limit (2%)\" FROM bi.ai_monthly ORDER BY 1"
+    }
+   ]
+  },
+  {
+   "id": 710,
+   "type": "barchart",
+   "title": "Stock Status of Warehouse x Medicine Pairs by Warehouse (Latest Month)",
+   "description": "Warehouse x medicine pairs whose cover status is Stockout / pairs that have a stock status (not 'No stock data') x 100, last snapshot day of the latest month | Grain: Percent; warehouse x medicine | Target: <= 10% (assumed) | Exclusions: Pairs with no stock and no demand are not active",
+   "gridPos": {
+    "x": 0,
+    "y": 16,
+    "w": 12,
+    "h": 11
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "min": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#2563EB"
+     },
+     "custom": {
+      "fillOpacity": 88,
+      "gradientMode": "none"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Stockout"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#B91C1C"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Critical or Low"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#EA580C"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Healthy"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#15803D"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Overstock"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#F59E0B"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "orientation": "vertical",
+    "showValue": "auto",
+    "stacking": "normal",
+    "legend": {
+     "showLegend": true,
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "single"
+    },
+    "barWidth": 0.65,
+    "groupWidth": 0.7,
+    "xTickLabelRotation": 0
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT warehouse_id AS \"Warehouse\", COALESCE(SUM(pairs) FILTER (WHERE stock_status = 'Stockout'), 0) AS \"Stockout\", COALESCE(SUM(pairs) FILTER (WHERE stock_status = 'Critical or Low'), 0) AS \"Critical or Low\", COALESCE(SUM(pairs) FILTER (WHERE stock_status = 'Healthy'), 0) AS \"Healthy\", COALESCE(SUM(pairs) FILTER (WHERE stock_status = 'Overstock'), 0) AS \"Overstock\" FROM bi.ai_stock_status GROUP BY 1 ORDER BY 1"
+    }
+   ]
+  },
+  {
+   "id": 711,
+   "type": "table",
+   "title": "Largest Supply Gaps, Last 12 Months (5 Shortfalls, 5 Surpluses)",
+   "description": "Packs received in the warehouses (delivery lines, by dispatch month) / demand packs x 100. Demand = pharmacy sales packs + hospital consumed packs | Grain: Percent; all medicines, last 12 months of the mart | Target: 90% to 125% (assumed) | Exclusions: Sales and hospital demand are added because both are packs leaving the supply chain; the generated data does not reconcile them (supply is about 1.3 to 1.5 times demand)",
+   "gridPos": {
+    "x": 12,
+    "y": 16,
+    "w": 12,
+    "h": 11
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "locale"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Demand Packs"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Supply Packs"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Gap Packs"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Gap (%)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Direction"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 100
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Medicine"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 90
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Direction"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 130
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background",
+         "mode": "basic"
+        }
+       },
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "Shortfall": {
+            "color": "dark-red",
+            "index": 0
+           },
+           "Surplus": {
+            "color": "dark-orange",
+            "index": 1
+           }
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm"
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT direction AS \"Direction\", medicine_id AS \"Medicine\", generic_name AS \"Name\", demand_12m AS \"Demand Packs\", supply_12m AS \"Supply Packs\", gap_12m AS \"Gap Packs\", gap_pct AS \"Gap (%)\" FROM bi.ai_gap_top ORDER BY CASE direction WHEN 'Shortfall' THEN 0 ELSE 1 END, ABS(gap_12m) DESC"
+    }
+   ]
+  },
+  {
+   "id": 712,
+   "type": "table",
+   "title": "Last 12 Months: Demand, Supply, Stock and Cover",
+   "description": "Closing stock packs / (demand packs of the month / days in the month) | Grain: Days; medicine | Target: n/a | Exclusions: Months with no demand have no value",
+   "gridPos": {
+    "x": 0,
+    "y": 27,
+    "w": 24,
+    "h": 14
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "locale"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Demand Packs"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Supply Packs"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Supply / Demand (%)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Closing Stock Packs"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Stock Value (USD)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Near-Expiry (%)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Days of Cover"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm"
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "warehouse-pg"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "warehouse-pg"
+     },
+     "editorMode": "code",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT year_month AS \"Month\", demand_packs AS \"Demand Packs\", supply_packs AS \"Supply Packs\", supply_demand_ratio_pct AS \"Supply / Demand (%)\", closing_stock_packs AS \"Closing Stock Packs\", stock_value_usd AS \"Stock Value (USD)\", near_expiry_pct AS \"Near-Expiry (%)\", days_of_cover_end AS \"Days of Cover\" FROM bi.ai_monthly ORDER BY month_key DESC LIMIT 12"
+    }
+   ]
+  },
+  {
+   "id": 713,
+   "type": "text",
+   "title": "Data Governance & Metric Contracts",
+   "description": "",
+   "gridPos": {
+    "x": 0,
+    "y": 41,
+    "w": 24,
+    "h": 3
+   },
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {
+    "mode": "markdown",
+    "content": "**Governance & Data Lineage:** The AI mart sits on top of the Phase 1, 2 and 3 marts. Everything after 2025-12 comes from our oversampling generators, so step changes come from the generators, not from business performance. Months without sensor data are shown as 'No sensor data', never as 'Clean'. Hospital demand is attached to a warehouse through an assumed bridge (same state, else same census region). Targets are assumptions.  \n**Metric Contracts (hover `(i)` on panels for details):** **Supply / demand ratio**: Packs received in the warehouses (delivery lines, by dispatch month) / demand packs x 100. Demand = pharmacy sales packs + hospital consumed packs | Grain: Percent; all medicines, last 12 months of the mart | Target: 90% to 125% (assumed) | Exclusions: Sales and hospital demand are added because both are packs leaving the supply chain; the generated data does not reconcile them (supply is about 1.3 to 1.5 times demand) | **Stock value**: Closing stock packs x unit manufacturing cost valid on the snapshot date (SCD2), on the last snapshot day of the latest month, all warehouses | Grain: USD; warehouse x medicine | Target: n/a | Exclusions: Quarantined and depleted lots have no stock value | **Near-expiry share of stock value**: Value of stock that expires within 90 days / stock value x 100, on the last snapshot day of the latest month | Grain: Percent; all warehouses | Target: <= 2% (assumed) | Exclusions: Only lots with stock on hand | **Stockout share of active pairs**: Warehouse x medicine pairs whose cover status is Stockout / pairs that have a stock status (not 'No stock data') x 100, last snapshot day of the latest month | Grain: Percent; warehouse x medicine | Target: <= 10% (assumed) | Exclusions: Pairs with no stock and no demand are not active | **Days of cover (end of month)**: Closing stock packs / (demand packs of the month / days in the month) | Grain: Days; medicine | Target: n/a | Exclusions: Months with no demand have no value | **Change vs previous refresh**: Value after the latest BI refresh minus value after the refresh before it | Grain: Same unit as the KPI | Target: n/a | Exclusions: First refresh has no previous value"
+   }
+  }
+ ],
+ "templating": {
+  "list": []
+ },
+ "annotations": {
+  "list": []
+ }
+}

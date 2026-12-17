@@ -89,3 +89,21 @@ Excel files: `python scripts/build_ier_bi_layer.py --excel-only` and `python scr
 - IoT sensor data traced across lots and shipments
 - Grafana dashboards: BI 7, BI 8, BI 9 and DE 4
 - Deliverables: milestone_4 folder
+
+## Phase 3 - EET: End-to-End Traceability and cold chain performance (Milestone 4)
+- DAG `phase3_eet_pipeline` (6 tasks): synthesize IoT batches -> stage and validate (micro-batches of 5,000 readings, 11 rules) -> star schema -> analytical queries -> metrics -> BI tables.
+- Star schema: Fact_SensorReading (transaction), Fact_ThermalExposureHourly (periodic snapshot), Fact_ShipmentTrace (accumulating snapshot), Fact_LotTrace (trace fact); Dim_Device, Dim_SensorZone, Dim_Vehicle, Dim_Carrier, Dim_TimeOfDay, Dim_AlertProfile (junk); role-playing date views; conformed Dim_Medicine (SCD2), Dim_Calendar, Dim_Warehouse, Dim_Plant, Dim_Lot.
+- Dashboards: BI 7 Cold Chain Excursions, BI 8 Transit and Carrier Performance, BI 9 End-to-End Lot Traceability, DE 4 Streaming Ingestion (files `10`, `11`, `12`, `16` in `grafana/dashboards`).
+- Deliverables: `milestone_4/` (report, DWH and BI Excel, video).
+
+## Phase 4 - AI: All Integrated mart (Milestone 5, bonus)
+- Fact constellation over the three marts: 12 facts share 8 conformed dimensions; two integrated facts `Fact_Enterprise360_Monthly` (medicine x month) and `Fact_Inventory360_WarehouseMonthly` (warehouse x medicine x month); new `Dim_Month`, bridge `Dim_HospitalServing`, junk `Dim_RiskProfile`. Built by `scripts/build_ai_datamart.py` (21 checks printed at every build).
+- Master DAG `master_ai_pipeline`: multi-threaded generator (`scripts/generate_realtime.py`), task groups SDI -> IER -> EET -> AI, cross-mart sensor gates, SLA monitoring and retry policies (`scripts/master_support.py`), parameter `scope` = `full` or `integrate_only`.
+- Dashboards: BI 10 Enterprise Inventory 360, BI 11 Risk 360, BI 12 Warehouse 360 and Hospital Service (files `13`, `14`, `15`), DE 5 Unified Pipeline Observability (file `17`).
+- Profiling before design: `scripts/profile_ai.py`. DWH Excel: `scripts/build_ai_dwh_excel.py`; BI layer and BI Excel: `scripts/build_ai_bi_layer.py`.
+- Deliverables: `milestone_5/` (report, DWH and BI Excel, video).
+
+### Run it
+1. Start Docker Desktop, then `docker compose up -d` and `docker start grafana` (wait 5 minutes).
+2. Airflow `http://localhost:8080`: trigger `master_ai_pipeline` (scope `full` about 13 minutes on a laptop, `integrate_only` about 30 seconds). Grafana `http://localhost:3000`, folder "Pharma DE".
+3. Excel files: `python scripts\build_eet_dwh_excel.py`, `python scripts\build_ai_dwh_excel.py`, `python scripts\build_ai_bi_layer.py --excel-only` (output in `data/bi_exports`, not committed).

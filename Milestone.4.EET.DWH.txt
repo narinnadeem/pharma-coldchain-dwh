@@ -1,1 +1,3 @@
-Repository: https://github.com/narinnadeem/pharma-coldchain-dwh
+Repo: https://github.com/narinnadeem/pharma-coldchain-dwh
+Narin Nadeem: https://github.com/narinnadeem
+Ayesha Salahuddin: https://github.com/ayeshasalahuddin
